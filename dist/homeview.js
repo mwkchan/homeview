@@ -41,7 +41,7 @@ const MAIN_ROOM = /living|lounge|kitchen|dining|family|great|\bden\b/i;
 // phones (64 px rows): [columns, rows] per tile type; compact tiles are 1 × 1
 const PHONE_SPAN = { weather: [2, 5], forecast: [2, 5], air: [2, 2], next_event: [2, 2], camera: [2, 3], agenda: [2, 6],
   person: [2, 2], chart: [2, 3], energy_flow: [2, 6], energy_today: [2, 5], slideshow: [2, 4], date: [2, 3], room: [2, 1],
-  energy_now: [2, 4], energy_backup: [2, 2], energy_window: [2, 2], energy_stat: [2, 2], energy_share: [1, 3] };
+  energy_now: [2, 4], energy_backup: [2, 2], energy_window: [2, 2], energy_stat: [2, 2], energy_share: [1, 3], weather_animation: [2, 4] };
 // tablet / browser columns per page (phones always get 2)
 // rows a page should fit on one tablet / browser screen (the tile formula in _layout; default 4,
 // as a hand-made HomeView's "4 rows of 6 fill the Pixel"). Option rows_on_screen: a number for
@@ -173,7 +173,7 @@ const gone = (st) => !st || (st.state === 'unavailable' && st.attributes?.restor
 // tile types a page file (custom_pages, sections:) may name; the others are HomeView's own parts
 // and need data only HomeView's pages give them
 const USER_TILE_TYPES = ['clock', 'weather', 'forecast', 'date', 'next_event', 'agenda', 'camera', 'person', 'chart',
-  'button', 'fader', 'air', 'energy_now', 'energy_flow', 'energy_share'];
+  'button', 'fader', 'air', 'energy_now', 'energy_flow', 'energy_share', 'slideshow', 'weather_animation'];
 
 /* ============================================================================================
  * Small helpers
@@ -213,18 +213,30 @@ const fmt = (v, d = 0) => { if (v === null || v === undefined) return '—'; con
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const asList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
 
-/** "2x1", [2, 1] or 2 -> [w, h] */
+/** A size in cells, to the nearest quarter cell (the grid subdivides ×4 for fractions: _layout).
+ *  'full' / 'half' / 'auto' pass through; anything unusable is 1. */
+const sizeCell = (x) => (typeof x === 'string' && ['full', 'half', 'auto'].includes(x.toLowerCase()) ? x.toLowerCase()
+  : Math.max(0.25, Math.round((Number(x) || 1) * 4) / 4));
+/** "2x1", "2x2.5", [2, 1.5] or 2 -> [w, h] (fractions to the nearest quarter cell) */
 function parseSize(v, fallback = null) {
-  if (Array.isArray(v)) return [Number(v[0]) || 1, Number(v[1]) || 1];
-  if (typeof v === 'number') return [v, 1];
+  if (Array.isArray(v)) return [sizeCell(v[0]), sizeCell(v[1])];
+  if (typeof v === 'number') return [sizeCell(v), 1];
   if (typeof v === 'string') {
-    // 2x1, or full / half (the width of the grid / half of it) with an optional height: full x 3
+    // 2x1, 2x2.5, or full / half (the width of the grid / half of it) with an optional height: full x 3
     // a height of "auto" (cards): as many rows as the card needs, measured
-    const m = v.trim().match(/^(\d+|full|half)\s*(?:[x×*]\s*(\d+|auto))?$/i);
-    const hgt = (x) => (x && x.toLowerCase() === 'auto' ? 'auto' : x ? +x : null);
-    if (m && (m[2] || isNaN(m[1]))) return [isNaN(m[1]) ? m[1].toLowerCase() : +m[1], hgt(m[2]) ?? (isNaN(m[1]) ? 2 : 1)];
+    const m = v.trim().match(/^(\d+(?:\.\d+)?|\.\d+|full|half)\s*(?:[x×*]\s*(\d+(?:\.\d+)?|\.\d+|auto))?$/i);
+    const hgt = (x) => (x && x.toLowerCase() === 'auto' ? 'auto' : x ? sizeCell(x) : null);
+    if (m && (m[2] || isNaN(m[1]))) return [isNaN(m[1]) ? m[1].toLowerCase() : sizeCell(m[1]), hgt(m[2]) ?? (isNaN(m[1]) ? 2 : 1)];
   }
   return fallback;
+}
+/** A size written finer than quarter cells (2.3x1), for the admin note: parseSize rounds it. */
+function sizeRounded(v) {
+  const bad = (x) => Number.isFinite(Number(x)) && Math.abs(Number(x) * 4 - Math.round(Number(x) * 4)) > 1e-9;
+  if (Array.isArray(v)) return v.some(bad);
+  if (typeof v === 'number') return bad(v);
+  if (typeof v === 'string') return (v.match(/\d+(?:\.\d+)?|\.\d+/g) || []).some(bad);
+  return false;
 }
 
 /** Drop empty strings / lists / objects so saved configs stay tidy. */
@@ -270,6 +282,36 @@ function hueOf(color, fallback) {
   if (typeof color === 'string' && ownVal(COLOR_HUES, color) !== undefined) return COLOR_HUES[color];
   return fallback;
 }
+
+/**
+ * accent: — the accent colour's variables, overriding the page tint's (palette's --hv-accent is the
+ * page hue at 78 % / 50 %: a custom page's default hue 200 reads cyan). true / 'orange' / 'board'
+ * is the Widgets board's orange, exactly as the board sets it (the weekday in the deeper shade on
+ * light, the clock's numerals in the foreground colour, the second hand in the accent); a colour
+ * name or hue 0–360 (as color:) is that hue at the palette's saturation / lightness; any other CSS
+ * colour (cssColor) is used as written, deepened for text on light. false / nothing / a word that
+ * isn't a colour: null (the page tint's accent; accentNotes tells admins about the word).
+ * Bare tiles get the board's orange unless the page or tile names an accent (see _tile).
+ */
+function accentVars(accent, dark) {
+  if (accent === undefined || accent === null || accent === false) return null;
+  if (accent === true || accent === 'orange' || accent === 'board') {
+    return { '--hv-accent': dark ? '#FF9F45' : '#E8640C', '--hv-accent-tx': dark ? '#FF9F45' : '#9A3A00',
+      '--hv-clock-num': 'var(--hv-fg)' };
+  }
+  const hue = hueOf(accent, null);
+  if (hue !== null) {
+    return { '--hv-accent': dark ? `hsl(${hue} 82% 62%)` : `hsl(${hue} 78% 50%)`,
+      '--hv-accent-tx': dark ? `hsl(${hue} 82% 62%)` : `hsl(${hue} 85% 32%)`, '--hv-clock-num': 'var(--hv-fg)' };
+  }
+  const css = cssColor(accent);
+  if (css) return { '--hv-accent': css, '--hv-accent-tx': dark ? css : `color-mix(in srgb, ${css} 72%, black)`,
+    '--hv-clock-num': 'var(--hv-fg)' };
+  return null;
+}
+/** An accent: that isn't a colour, for the admin note. */
+const accentNotes = (accent, where = 'accent') => (accent === undefined || accent === null || accent === false
+  || accentVars(accent, false) ? [] : [`${where}: ${JSON.stringify(accent)} isn't a colour (orange, a colour name, a hue 0–360 or a CSS colour)`]);
 
 /**
  * Coloured words (comfort grades, Offline, an alert's state, Live …) in shades that can be read: the
@@ -732,8 +774,8 @@ function setScreenReduced(on) {
  *  element), crossfaded per photo. Off at night and in classic (the board has no .aura then). A
  *  cross-origin photo can be drawn and shown (the pixels are never read). */
 function photoAura(tile, img) {
-  const board = tile?.closest?.('.board');
-  if (!board || !board.classList.contains('aura') || !img) return;
+  const board = tile?._auraHost || tile?.closest?.('.board');
+  if (!board || !(board.classList.contains('aura') || board.classList.contains('pgaura')) || !img) return;
   let cvs = [...board.children].filter((c) => c.localName === 'canvas');
   while (cvs.length < 2) { const c = document.createElement('canvas'); c.width = 48; c.height = 30; c.className = 'aura'; c.setAttribute('aria-hidden', 'true'); board.prepend(c); cvs = [...board.children].filter((x) => x.localName === 'canvas'); }
   const next = cvs.find((c) => !c.classList.contains('on')) || cvs[0];
@@ -2397,11 +2439,16 @@ const TILE_CSS = `
   box-shadow:0 0 0 .12em color-mix(in srgb, var(--hv-fg) 75%, transparent); }
 .ag-list { overflow:hidden; flex:1; min-height:0; -webkit-mask-image:linear-gradient(#000 78%, transparent); mask-image:linear-gradient(#000 78%, transparent); }
 .t.slide { padding:0; background:#5E6E72; overflow:hidden; border-radius:var(--hv-radius, 28px); box-shadow:var(--g-photo-lift, 0 8px 22px rgba(0,0,0,.18)); }
+/* the weather animation: just the sky, like a photo tile (bare: no lift or border) */
+.t.wxa { padding:0; overflow:hidden; border-radius:var(--hv-radius, 28px); background:linear-gradient(180deg,#2C74C4,#BCDFF6);
+  box-shadow:var(--g-photo-lift, 0 8px 22px rgba(0,0,0,.18)); }
+.t.wxa.bare { box-shadow:none; border:none; }
+.wxa-cv { position:absolute; inset:0; width:100%; height:100%; display:block; }
 /* glass: a photo or camera still floats: an inner rim over the picture (none in classic) */
-.t.slide::after, .t.cam::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:var(--g-rim-img, none); pointer-events:none; z-index:3; }
+.t.slide::after, .t.cam::after, .t.wxa::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:var(--g-rim-img, none); pointer-events:none; z-index:3; }
 /* glass: Widgets' Up next and weather on clear-glass panes; the date and clock bare, with a soft shadow */
-:host(.a-next) .t.bare, :host(.a-weather) .t.bare { background-color:var(--g-pane, transparent); background-image:var(--g-pane-sheen, none); box-shadow:var(--g-pane-rim, none); }
-:host(.a-date) .t, :host(.a-clock) .t { text-shadow:var(--g-bigshadow, none); }
+:host(.a-next) .t.bare, :host(.a-weather) .t.bare, :host(.hv-pane) .t.bare { background-color:var(--g-pane, transparent); background-image:var(--g-pane-sheen, none); box-shadow:var(--g-pane-rim, none); }
+:host(.a-date) .t, :host(.a-clock) .t, :host(.hv-bigshadow) .t { text-shadow:var(--g-bigshadow, none); }
 /* a camera's name: a bar in classic, a 55 % black capsule in glass (4.5 : 1 for white over a white sky) */
 .camlbl { position:relative; width:var(--g-cam-w, 100%); max-width:var(--g-cam-mw, 100%); padding:var(--g-cam-pad, 3% 5%); margin:var(--g-cam-m, 0);
   border-radius:var(--g-cam-r, 0); background:var(--g-cam-lbl, linear-gradient(transparent,rgba(0,0,0,.55))); color:#fff; text-align:left; font-weight:600;
@@ -3292,7 +3339,11 @@ R.weather = {
         <span style="display:flex;flex-direction:column;min-width:0;gap:2px"><span style="font-weight:650;font-size:clamp(15px,6cqi,20px)">${esc(cond)}</span>
           <span class="sb wxs" style="margin:0;font-size:clamp(10.5px,${wxFit(short.em, room, 7)}cqi,15px)">${short.html}</span></span></div>`;
     }
-    const big = s.size?.[1] >= 2;
+    // big: true / false forces the big / small layout; without it, height decides (2 cells or more
+    // is big — so a 2x1.5 is small unless it says big: true). A non-boolean big: is ignored
+    // (primitiveNotes tells admins). On a phone _phonePage honours it too: big: true is never
+    // made compact, big: false gets the phone's one line
+    const big = typeof s.big === 'boolean' ? s.big : s.size?.[1] >= 2;
     if (!big) {
       const short = weatherFoot(g, false).html;
       return `<div class="t flex"><div class="ic"><i data-i="${icon}"></i></div><div class="tx">
@@ -3302,14 +3353,24 @@ R.weather = {
     // place: true (Home, whose header has the date and whose clock has the time): the place instead
     // of the time and date
     const foot = weatherFoot(g);
-    const top = s.place ? `<span style="font-weight:650;font-size:clamp(13px,6cqi,22px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.config.location_name || st.attributes.friendly_name || '')}</span>`
-      : `<span style="font-weight:650;font-size:clamp(13px,6cqi,22px)">${esc(timeFmt(now, h))}</span>
-        <span class="sb" style="margin:0">${esc(zDate(now, h, { weekday: 'long', month: 'short', day: 'numeric' }))}</span>`;
-    return `<div class="t" style="justify-content:space-between;padding:6% 6% 5%">
+    // forced big under 1.5 cells high: the rows' widths (6cqi, padding %) would overflow the
+    // height, so cap them by height too, in two steps so a 1.25-high tile keeps nearly the
+    // 1.5 tile's sizes (its temperature stays 42cqh) and only under 1.25 shrinks further.
+    // In cqh of the tile's height a 2-wide tile's rows add up to about 87 at 1.25 (padding
+    // 7.5, time/date 11.5, temperature 42, condition with its 1.4em icon 13.4, footer 12.7)
+    // and about 83 at 1.0 — the rest is the space-between gaps, and a footer wrapping to a
+    // second line still fits. At 1.5 and up the usual sizes already fit, unchanged
+    const hgt = s.size?.[1] ?? 2;
+    const fit = hgt >= 1.5 ? null : hgt >= 1.25 ? { temp: 42, line: 10, foot: 8.5 } : { temp: 40, line: 9, foot: 8 };
+    const line = fit ? `min(clamp(13px,6cqi,22px),${fit.line}cqh)` : 'clamp(13px,6cqi,22px)';
+    const top = s.place ? `<span style="font-weight:650;font-size:${line};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.config.location_name || st.attributes.friendly_name || '')}</span>`
+      : `<span style="font-weight:650;font-size:${line}">${esc(timeFmt(now, h))}</span>
+        <span class="sb" style="margin:0${fit ? ';font-size:min(clamp(10.5px,7cqi,15px),8cqh)' : ''}">${esc(zDate(now, h, { weekday: 'long', month: 'short', day: 'numeric' }))}</span>`;
+    return `<div class="t" style="justify-content:space-between;padding:${fit ? '4cqh 6% 3.5cqh' : '6% 6% 5%'}">
       <div style="display:flex;justify-content:space-between;width:100%;align-items:baseline">${top}</div>
-      <div style="font-weight:700;font-size:min(42cqh, 30cqi);line-height:1;letter-spacing:-.04em">${fmt(st.attributes.temperature, 0)}°</div>
-      <div style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:clamp(13px,6cqi,22px)"><span class="ic" style="--mdc-icon-size:1.4em;color:inherit"><i data-i="${icon}"></i></span>${esc(cond)}</div>
-      ${foot.html ? `<div class="wxf" style="width:100%;border-top:1px solid var(--hv-line);padding-top:4%;font-weight:600;font-size:clamp(12px,${wxFit(foot.em, 86, 5)}cqi,19px)">${foot.html}</div>` : ''}</div>`;
+      <div style="font-weight:700;font-size:min(${fit ? fit.temp : 42}cqh, 30cqi);line-height:1;letter-spacing:-.04em">${fmt(st.attributes.temperature, 0)}°</div>
+      <div style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:${line}"><span class="ic" style="--mdc-icon-size:1.4em;color:inherit"><i data-i="${icon}"></i></span>${esc(cond)}</div>
+      ${foot.html ? `<div class="wxf" style="width:100%;border-top:1px solid var(--hv-line);padding-top:${fit ? '2.5cqh' : '4%'};font-weight:600;font-size:${fit ? `min(clamp(12px,${wxFit(foot.em, 86, 5)}cqi,19px),${fit.foot}cqh)` : `clamp(12px,${wxFit(foot.em, 86, 5)}cqi,19px)`}">${foot.html}</div>` : ''}</div>`;
   },
   action: (h, s, tile) => moreInfo(tile, s.entity),
 };
@@ -4826,6 +4887,285 @@ R.slideshow = {
   },
 };
 
+/** Which photo folder a slideshow draws from: its own `slideshow:` (a page background's), else the
+ *  Widgets settings, else the first folder named like Photos under Media, else the sample photos.
+ *  `false` = no slideshow. Guests never get the family's photos: guest.slideshow, else the samples.
+ *  Null while the auto folder is still being looked for (the caller rebuilds when it is found). */
+function slideshowFolder(h, cfg, bg, guest, onUpdate) {
+  const wc = cfg.widgets || {};
+  if (guest) {
+    const gs = guestOpts(cfg) || {};
+    return gs.slideshow === false ? null : (gs.slideshow || 'samples');
+  }
+  const folder = bg?.slideshow ?? wc.slideshow;
+  if (folder === false) return null;
+  if (folder) return folder;
+  const found = findPhotoFolder(h, onUpdate);
+  return found === undefined ? null : (found || 'samples');
+}
+
+/** background: { photo_aura: true } on a custom page (or pages_config.<page>): the Widgets photo
+ *  aura behind the whole page — the slideshow's current photo, blurred, under a veil. The source
+ *  is the Widgets slideshow unless the page names its own (slideshow: / slideshow_interval:), or a
+ *  fixed image: instead. `background: true` is the short form. Null = no background (not asked
+ *  for, photo_aura: false, or no photo source). Whether it may show at all (glass, not night, not
+ *  reduced transparency) is the caller's check, as for the board. */
+const BACKGROUND_KEYS = ['photo_aura', 'slideshow', 'slideshow_interval', 'image', 'veil', 'weather_aura', 'entity', 'animation'];
+/** The weather entity a tile or background means: its own, else the dashboard's weather:, else the
+ *  first weather entity Home Assistant has (as the model finds it). Null = none (a plain sky). */
+function weatherEntity(h, cfg, entity) {
+  return entity || cfg?.weather || Object.keys(h?.states || {}).find((id) => id.startsWith('weather.')) || null;
+}
+function pageBackground(h, cfg, bg, guest, onUpdate) {
+  if (bg === true) bg = { photo_aura: true };
+  if (!isObj(bg)) return null;
+  const veil = Number.isFinite(Number(bg.veil)) && bg.veil !== undefined ? Math.min(1, Math.max(0, Number(bg.veil))) : undefined;
+  // background: { weather_aura: true } — the weather animation's sky, blurred, behind the page
+  // instead of a photo (entity: names the weather; animation: false = a still sky). Weather is
+  // not private, so guests get it too. It wins over a photo source named with it.
+  if (bg.weather_aura) {
+    return { weatherAura: true, entity: weatherEntity(h, cfg, bg.entity), animation: bg.animation !== false, veil };
+  }
+  if (bg.photo_aura === false || !(bg.photo_aura || bg.image || bg.slideshow)) return null;
+  // a fixed picture (guests still get the guest slideshow: the picture may be a family photo)
+  if (!guest && bg.image) {
+    const image = safeUrl(String(bg.image));
+    return image ? { image, veil } : null;
+  }
+  const folder = slideshowFolder(h, cfg, bg, guest, onUpdate);
+  if (!folder) return null;
+  const wc = cfg.widgets || {};
+  return { folder, interval: bg.slideshow_interval || wc.slideshow_interval || 60,
+    thumbnail: guest ? undefined : wc.slideshow_thumbnail, veil };
+}
+/** A slideshow tile of your own ({ type: slideshow, slideshow: <folder>, slideshow_interval: 120 }):
+ *  its folder resolved like the Widgets board's and a page background's (its own folder, else the
+ *  Widgets settings, else the auto folder, else the samples; guests: guest.slideshow or the
+ *  samples, never a folder the tile names). Null = no tile (slideshow: false, the guest view's
+ *  slideshow off, or the auto folder still being looked for — the caller rebuilds when found).
+ *  Same folder = same slideState, so it shows the background aura's photo. */
+function slideshowTile(h, cfg, spec, guest, onUpdate) {
+  const folder = slideshowFolder(h, cfg, { slideshow: spec.slideshow }, guest, onUpdate);
+  if (!folder) return null;
+  const wc = cfg.widgets || {};
+  return { ...spec, folder, interval: spec.slideshow_interval ?? wc.slideshow_interval ?? 60,
+    thumbnail: guest ? undefined : (spec.slideshow_thumbnail ?? wc.slideshow_thumbnail) };
+}
+/** What is wrong with a background: block, for the admin note (unknown keys, a veil out of range). */
+function backgroundNotes(bg) {
+  if (bg === undefined || bg === true) return [];
+  if (!isObj(bg)) return ['background: is true, or { photo_aura: true, … }'];
+  const out = [];
+  const bad = Object.keys(bg).filter((k) => !BACKGROUND_KEYS.includes(k));
+  if (bad.length) out.push(`background: unknown key${bad.length > 1 ? 's' : ''} ${bad.join(', ')}`);
+  if (bg.veil !== undefined && !(Number(bg.veil) >= 0 && Number(bg.veil) <= 1)) out.push('background veil: is 0 to 1');
+  if (bg.slideshow_interval !== undefined && !(Number(bg.slideshow_interval) >= 5)) out.push('background slideshow_interval: is seconds, 5 or more');
+  if (bg.image && bg.slideshow) out.push('background: image: and slideshow: together — the image wins');
+  if (bg.weather_aura && (bg.photo_aura || bg.image || bg.slideshow)) out.push('background: weather_aura: and a photo source together — the weather wins');
+  if (bg.entity !== undefined && !bg.weather_aura) out.push('background entity: is the weather_aura: weather entity');
+  return out;
+}
+
+// ---- the weather animation ({ type: weather_animation }, background: { weather_aura: true }) ---
+// Just the sky, no words or numbers: a canvas gradient for the time of day with the sun or moon,
+// drifting clouds, rain, snow, hail, fog, stars and lightning for the condition. Everything is
+// placed from the clock (not accumulated), so a tile and a page's weather aura drawn at the same
+// moment show the same sky, and pausing costs nothing. Modest on purpose (a wall tablet):
+// capped particles, capped resolution, ~30 frames a second, still with reduced motion.
+const WX_SCENES = {
+  sunny: { cloud: 0.08 }, 'clear-night': { cloud: 0.08 }, partlycloudy: { cloud: 0.45 },
+  cloudy: { cloud: 0.9 }, rainy: { cloud: 0.85, rain: 1 }, pouring: { cloud: 0.95, rain: 2 },
+  snowy: { cloud: 0.85, snow: 1 }, 'snowy-rainy': { cloud: 0.9, snow: 0.7, rain: 0.5 },
+  lightning: { cloud: 0.85, lightning: true }, 'lightning-rainy': { cloud: 0.92, rain: 1, lightning: true },
+  hail: { cloud: 0.92, hail: 1, rain: 0.3 }, fog: { cloud: 0.55, fog: 1 },
+  windy: { cloud: 0.35, wind: 1 }, 'windy-variant': { cloud: 0.55, wind: 1 },
+  exceptional: { cloud: 0.92, rain: 1, wind: 1, lightning: true },
+};
+/** A condition (and the sun) → what to draw. `sun` is sun.sun's state object or null; `minutes`
+ *  is the time of day, for the sun's place when HA gives no elevation / azimuth. Pure. */
+function weatherScene(condition, sun, minutes) {
+  const base = WX_SCENES[condition] || { cloud: 0.5 };
+  const a = sun?.attributes || {};
+  const elevation = Number.isFinite(Number(a.elevation)) && a.elevation !== undefined ? Number(a.elevation) : null;
+  const azimuth = Number.isFinite(Number(a.azimuth)) && a.azimuth !== undefined ? Number(a.azimuth) : null;
+  const day = elevation !== null ? elevation > -1
+    : sun?.state ? sun.state === 'above_horizon' : condition !== 'clear-night';
+  // how much daylight, 0 (night) to 1 (day), through twilight
+  const daylight = elevation !== null ? Math.min(1, Math.max(0, (elevation + 6) / 16)) : day ? 1 : 0;
+  // the sun (or moon) across the sky, 0–1 each way: azimuth east→south→west, elevation up
+  let sunX = 0.72, sunY = day ? 0.28 : 0.24;
+  if (azimuth !== null) sunX = Math.min(0.92, Math.max(0.08, (azimuth - 45) / 270));
+  else if (Number.isFinite(minutes)) sunX = Math.min(0.92, Math.max(0.08, (minutes - 360) / 840));
+  if (elevation !== null) sunY = Math.min(0.88, Math.max(0.12, 0.85 - (elevation + 5) / 65 * 0.7));
+  else if (Number.isFinite(minutes) && day) sunY = 0.85 - Math.sin(Math.min(1, Math.max(0, (minutes - 360) / 840)) * Math.PI) * 0.62;
+  return { condition: WX_SCENES[condition] ? condition : 'cloudy', cloud: 0, rain: 0, snow: 0, hail: 0,
+    fog: 0, wind: 0, lightning: false, ...base, day, daylight, elevation, sunX, sunY,
+    stars: daylight < 0.35 && base.cloud < 0.6 };
+}
+const _wxSeed = (() => {   // the same scatter every draw (and on every tile), from a fixed seed
+  let s = 123456789;
+  const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  return Array.from({ length: 240 }, () => [rnd(), rnd(), rnd(), rnd()]);
+})();
+const _mix = (c1, c2, k) => c1.map((v, i) => Math.round(v + (c2[i] - v) * k));
+const _rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+/** Draw the sky into a 2d context of w × h at time t (ms). `dim` (the night face) quiets it. */
+function drawWeather(ctx, w, h, scene, t, dim = false) {
+  if (!ctx || !w || !h) return;
+  const d = scene.daylight, grey = Math.min(1, scene.cloud * 0.75 + scene.rain * 0.18 + scene.fog * 0.3);
+  const warm = scene.elevation !== null && scene.elevation > -6 && scene.elevation < 8 ? 1 - Math.abs(scene.elevation - 1) / 7 : 0;
+  let top = _mix([7, 12, 38], [44, 116, 196], d), mid = _mix([16, 24, 58], [106, 168, 226], d),
+    low = _mix([28, 34, 66], [188, 222, 246], d);
+  top = _mix(top, [86, 98, 112], grey * 0.55); mid = _mix(mid, [128, 140, 152], grey * 0.6); low = _mix(low, [172, 182, 190], grey * 0.6);
+  if (warm > 0) { mid = _mix(mid, [238, 150, 92], warm * 0.45); low = _mix(low, [252, 196, 130], warm * 0.55); }
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, _rgba(top)); sky.addColorStop(0.55, _rgba(mid)); sky.addColorStop(1, _rgba(low));
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  const u = Math.min(w, h);   // the unit everything sizes from
+  if (scene.stars) {
+    for (let i = 0; i < 90; i++) {
+      const [x, y, r, p] = _wxSeed[i];
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(t / 1400 + p * 6.28));
+      ctx.fillStyle = `rgba(255,255,255,${(0.75 * tw * (1 - d)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(x * w, y * h * 0.75, Math.max(0.6, r * u * 0.006), 0, 6.29); ctx.fill();
+    }
+  }
+  // the sun, or the moon: a glow and a disc, behind the clouds
+  const sx = scene.sunX * w, sy = scene.sunY * h, sr = u * 0.085;
+  const glow = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 4.2);
+  const glowCol = scene.day ? '255,214,120' : '190,205,235';
+  glow.addColorStop(0, `rgba(${glowCol},${scene.day ? 0.55 : 0.28})`); glow.addColorStop(1, `rgba(${glowCol},0)`);
+  ctx.fillStyle = glow; ctx.fillRect(sx - sr * 4.2, sy - sr * 4.2, sr * 8.4, sr * 8.4);
+  ctx.fillStyle = scene.day ? '#FFF3C4' : '#E8EDF5';
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
+  if (!scene.day) {   // the moon's shadowed bite
+    ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.9);
+    ctx.beginPath(); ctx.arc(sx + sr * 0.45, sy - sr * 0.25, sr * 0.85, 0, 6.29); ctx.fill();
+  }
+  // clouds: soft overlapping ellipses drifting with the wind (faster when windy)
+  const nCloud = Math.round(scene.cloud * 8), drift = (0.004 + scene.wind * 0.02) * (t / 1000);
+  const cloudCol = _mix(_mix([38, 46, 72], [255, 255, 255], d), [105, 115, 128], grey * 0.5);
+  const cloudDark = _mix(cloudCol, [40, 48, 62], 0.35 + scene.rain * 0.15);
+  for (let i = 0; i < nCloud; i++) {
+    const [x0, y0, s0, p] = _wxSeed[90 + i];
+    const cw = w * (0.34 + s0 * 0.3), ch = u * (0.13 + p * 0.08);
+    const cx = (((x0 + drift * (0.6 + p * 0.7)) % 1.3) - 0.15) * w, cy = h * (0.06 + y0 * 0.4);
+    for (const [ox, oy, ow, col, al] of [[0, 0.16, 1, cloudDark, 0.5], [-0.22, 0, 0.62, cloudCol, 0.75], [0.2, -0.05, 0.7, cloudCol, 0.8], [0, -0.14, 0.55, cloudCol, 0.85]]) {
+      ctx.fillStyle = _rgba(col, al * (0.55 + scene.cloud * 0.45));
+      ctx.beginPath(); ctx.ellipse(cx + ox * cw, cy + oy * ch, cw * ow / 2, ch / 2, 0, 0, 6.29); ctx.fill();
+    }
+  }
+  // rain (and sleet): streaks falling, slanted by the wind
+  const nRain = Math.round(scene.rain * 55);
+  if (nRain) {
+    ctx.strokeStyle = `rgba(190,215,240,${0.35 + d * 0.3})`; ctx.lineWidth = Math.max(1, u * 0.004); ctx.lineCap = 'round';
+    const slant = u * (0.02 + scene.wind * 0.05), len = u * 0.07;
+    ctx.beginPath();
+    for (let i = 0; i < nRain; i++) {
+      const [x, y, s] = _wxSeed[i % 240];
+      const yy = ((y + (t / 1000) * (0.55 + s * 0.4)) % 1) * (h + len) - len, xx = x * w + yy * slant / h;
+      ctx.moveTo(xx, yy); ctx.lineTo(xx + slant * 0.35, yy + len);
+    }
+    ctx.stroke();
+  }
+  // snow: flakes swaying down
+  const nSnow = Math.round(scene.snow * 70);
+  for (let i = 0; i < nSnow; i++) {
+    const [x, y, s, p] = _wxSeed[(i * 3) % 240];
+    const yy = ((y + (t / 1000) * (0.05 + s * 0.05)) % 1) * h;
+    const xx = x * w + Math.sin(t / 1600 + p * 6.28) * u * 0.03 + (t / 1000) * scene.wind * u * 0.01 % w;
+    ctx.fillStyle = `rgba(255,255,255,${0.55 + s * 0.4})`;
+    ctx.beginPath(); ctx.arc(xx % w, yy, Math.max(1, (0.004 + s * 0.008) * u), 0, 6.29); ctx.fill();
+  }
+  // hail: hard white pellets, faster than snow
+  const nHail = Math.round(scene.hail * 45);
+  for (let i = 0; i < nHail; i++) {
+    const [x, y, s] = _wxSeed[(i * 5) % 240];
+    const yy = ((y + (t / 1000) * (0.8 + s * 0.5)) % 1) * h;
+    ctx.fillStyle = 'rgba(240,248,255,0.9)';
+    ctx.beginPath(); ctx.arc(x * w, yy, Math.max(1.2, 0.007 * u), 0, 6.29); ctx.fill();
+  }
+  // fog: slow bands across the lower sky
+  if (scene.fog) {
+    for (let i = 0; i < 5; i++) {
+      const [, y, s, p] = _wxSeed[120 + i];
+      const fy = h * (0.35 + i * 0.14), off = Math.sin(t / 9000 + p * 6.28) * w * 0.06;
+      const band = ctx.createLinearGradient(0, fy - u * 0.09, 0, fy + u * 0.09);
+      band.addColorStop(0, 'rgba(215,222,230,0)'); band.addColorStop(0.5, `rgba(215,222,230,${0.28 + s * 0.2})`); band.addColorStop(1, 'rgba(215,222,230,0)');
+      ctx.fillStyle = band; ctx.fillRect(off - w * 0.1, fy - u * 0.09, w * 1.2, u * 0.18);
+    }
+  }
+  // lightning: a flash now and then (two quick pulses), never a strobe
+  if (scene.lightning) {
+    const cyc = (t % 7000) / 7000;
+    const flash = cyc < 0.012 ? 0.5 : cyc > 0.03 && cyc < 0.045 ? 0.35 : 0;
+    if (flash) { ctx.fillStyle = `rgba(235,240,255,${flash})`; ctx.fillRect(0, 0, w, h); }
+  }
+  if (dim) { ctx.fillStyle = 'rgba(10,6,4,0.45)'; ctx.fillRect(0, 0, w, h); }   // the night face
+}
+R.weather_animation = {
+  tick: 2000,   // pick up a new condition / the sun moving, and restart after being off screen
+  key: (h, s) => `wxa:${s.entity || ''}`,
+  html: () => '<div class="t wxa"><canvas class="wxa-cv" aria-hidden="true"></canvas></div>',
+  update(h, s, tile) {
+    const cv = tile.shadowRoot.querySelector('.wxa-cv');
+    if (!cv) return;
+    const zp = zParts(new Date(), h);
+    const scene = weatherScene(h.states[s.entity]?.state, h.states['sun.sun'], zp.H * 60 + zp.M);
+    const still = s.animation === false || mediaOn('(prefers-reduced-motion: reduce)');
+    let st = tile._wxa;
+    if (!st || st.cv !== cv) {
+      st = tile._wxa = { cv, ctx: cv.getContext?.('2d'), raf: 0, last: 0, sample: 0, scene, still,
+        stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; } };
+    }
+    st.scene = scene; st.still = still; st.dim = !!s.night;
+    const size = () => {
+      if (s.aura) { if (cv.width !== 480) { cv.width = 480; cv.height = 300; } return [480, 300]; }
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const w = Math.max(2, Math.round((cv.clientWidth || tile.clientWidth || 300) * dpr));
+      const hh = Math.max(2, Math.round((cv.clientHeight || tile.clientHeight || 200) * dpr));
+      if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+      return [w, hh];
+    };
+    const draw = (t) => {
+      const [w, hh] = size();
+      drawWeather(st.ctx, w, hh, st.scene, t, st.dim);
+      // a page's weather aura: sample this sky into the blurred layer every few seconds
+      if (tile._auraHost && Date.now() - st.sample > 4000) { st.sample = Date.now(); photoAura(tile, cv); }
+    };
+    if (still) { st.stop(); draw(42000); return; }   // one calm frame (the sun still moves, on the tick)
+    if (st.raf) return;
+    const loop = (t) => {
+      st.raf = 0;
+      if (!tile.isConnected || tile.visible === false || document.visibilityState === 'hidden') return;
+      if (t - st.last >= 33) { st.last = t; draw(t); }   // ~30 fps is plenty for a sky
+      st.raf = requestAnimationFrame(loop);
+    };
+    st.raf = requestAnimationFrame(loop);
+  },
+  action: (h, s, tile) => (s.entity ? moreInfo(tile, s.entity) : undefined),
+};
+
+/** card: { type: …, … } on a custom page: one Lovelace card filling the whole page — no header
+ *  (header: true brings the title back, over the card), no sections, no wallpaper or background:
+ *  the card's own face edge to edge. The page bar, pills, chips, dots, swipe and the ✕ stay, over
+ *  it. A custom page's own card:, else pages_config.<its path>.card; built-in pages keep theirs.
+ *  Null = not a card page (no card:, or no type: in it). */
+function pageCard(custom, cfg, titleKey) {
+  if (!custom) return null;
+  const card = custom.card ?? cfg?.pages_config?.[titleKey]?.card;
+  return isObj(card) && typeof card.type === 'string' && card.type ? card : null;
+}
+/** What is wrong with a card: page, for the admin note. */
+function cardPageNotes(custom, card, bg) {
+  if (!custom || custom.card === undefined) return [];
+  if (!card) return ['card: is one Lovelace card, with its type: (card: { type: …, … })'];
+  const out = [];
+  if (asList(custom.sections).length) out.push('card: fills the page, so sections: is left out');
+  if (bg !== undefined && bg !== false) out.push('card: fills the page, so background: is left out');
+  return out;
+}
+
 // ---- any Lovelace card (rendered by <homeview-tile> itself) -----------------------------------
 R.card = { key: () => 'card', html: () => '' };
 
@@ -4927,6 +5267,7 @@ class HomeViewTile extends HTMLElement {
 
   disconnectedCallback() {
     clearInterval(this._timer); this._timer = null;
+    this._wxa?.stop?.();   // the weather animation's frame loop
     this._io?.disconnect(); this._io = null;
     this._fitRo?.disconnect(); this._fitRo = null;
     // a subscription a renderer took (energy_share: the energy date bar) ends with the tile; taken again when shown
@@ -5045,8 +5386,18 @@ class HomeViewTile extends HTMLElement {
       const box = document.createElement('div');
       box.className = 'hacard';
       // the card's box: the tile's surface (glass: the material with its rim; classic: the tile colour)
-      box.style.cssText = 'height:100%;overflow:auto;border-radius:var(--hv-radius,22px);display:flex;flex-direction:column;justify-content:safe center;'
-        + 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none);box-shadow:var(--g-rim, 0 0 0 transparent), var(--g-lift, 0 0 0 transparent)';
+      // fullCard (card: on the page): edge to edge — square corners, no scrolling box, the card
+      // stretched to the page; its own background is the page's
+      box.style.cssText = this._spec.fullCard
+        ? 'height:100%;overflow:hidden;border-radius:0;display:flex;flex-direction:column;background:transparent;box-shadow:none'
+        : 'height:100%;overflow:auto;border-radius:var(--hv-radius,22px);display:flex;flex-direction:column;justify-content:safe center;'
+        + (this._spec.bare ? 'background:transparent;box-shadow:none'   // bare: true — the card on the page itself
+          : 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none);box-shadow:var(--g-rim, 0 0 0 transparent), var(--g-lift, 0 0 0 transparent)');
+      if (this._spec.fullCard) {
+        el.style.display = 'block'; el.style.flex = '1 1 auto'; el.style.minHeight = '0';
+        el.style.width = '100%'; el.style.height = '100%';
+        el.style.setProperty('--ha-card-border-radius', '0');
+      }
       el.style.setProperty('--ha-card-background', 'transparent');
       // Home Assistant's cards in HomeView's look: its icon / text colours, font and header size
       for (const [k, v] of [['--state-icon-color', 'var(--hv-icon)'], ['--paper-item-icon-color', 'var(--hv-icon)'],
@@ -5510,6 +5861,18 @@ function chipList(list) {
   return out;
 }
 
+/** chips: on a page of your own (or pages_config.<page>.chips): the same list as home.chips
+ *  (entities, { entity, … }, '|' for a gap), true for Home's chips (home.chips, else the
+ *  automatic set), false or nothing for none. */
+function pageChips(h, m, cfg, spec) {
+  if (spec === undefined || spec === false) return [];
+  if (spec === true) {
+    const home = cfg.home?.chips;
+    return home === false ? [] : home ? chipList(home) : chipsAuto(h, m);
+  }
+  return chipList(spec);
+}
+
 async function chipTap(h, c, node) {
   const st = h.states[c.entity];
   if (!st) return;
@@ -5618,13 +5981,15 @@ function favoritesAuto(h, m) {
 
 // Default sizes of the tile types a user can place
 const TYPE_SIZES = { clock: [1, 1], weather: [2, 2], forecast: [2, 2], agenda: [2, 2], date: [2, 2], camera: [2, 1],
-  next_event: [2, 1], person: [2, 1], room: [1, 1], energy_now: [2, 2], energy_flow: [3, 2], air: [2, 1], chart: [2, 1], energy_share: [2, 2] };
+  next_event: [2, 1], person: [2, 1], room: [1, 1], energy_now: [2, 2], energy_flow: [3, 2], air: [2, 1], chart: [2, 1], energy_share: [2, 2], slideshow: [2, 2], weather_animation: [2, 2] };
 
 /**
  * A tile the user wrote in YAML:
  *   light.kitchen                                   an entity
  *   { entity: light.kitchen, name: Island, icon: mdi:x, size: 2x1, tap: more-info }
- *   { type: clock | weather | forecast | date | next_event | agenda | camera | person, entity?, size? }
+ *   { type: clock | weather | forecast | date | next_event | agenda | camera | person | slideshow, entity?, size? }
+ *   bare: true on any tile: no tile background (the Widgets board's look for date / clock /
+ *   forecast / agenda; a plain transparent tile for the rest)
  *   { type: room, area: kitchen }
  *   { card: { type: history-graph, entities: [...] }, size: 4x2 }   any Lovelace card
  */
@@ -5643,17 +6008,17 @@ function userTileBase(def, h, m) {
   // one), e.g. { max_devices: null }; more_label / less_label for the button's words
   // legend_more: false — hide a chart card's own "More (n)" legend chip (HA's), e.g. when more: gives
   // a better "show all"; the legend keeps the names that fit
-  if (def.card) return { kind: 'card', card: def.card, size: size || [2, 2], more: def.more, more_label: def.more_label, less_label: def.less_label, legend_more: def.legend_more };
+  if (def.card) return { kind: 'card', card: def.card, size: size || [2, 2], bare: !!def.bare, accent: def.accent, more: def.more, more_label: def.more_label, less_label: def.less_label, legend_more: def.legend_more };
   const t = def.type;
   if (t === 'room') {
     const r = m.areaById[def.area];
-    return r ? { ...roomTile(r), size: size || [1, 1] } : null;
+    return r ? { ...roomTile(r), size: size || [1, 1], bare: !!def.bare, accent: def.accent } : null;
   }
   if (t && t !== 'entity' && USER_TILE_TYPES.includes(t)) {
     const spec = { ...def, kind: t, size: size || TYPE_SIZES[t] || [1, 1] };
     delete spec.type;
     if (t === 'next_event' || t === 'agenda') spec.calendars = asList(def.calendars || m.calendars);
-    if (t === 'weather' || t === 'forecast') spec.entity = def.entity || m.weather;
+    if (t === 'weather' || t === 'forecast' || t === 'weather_animation') spec.entity = def.entity || m.weather;
     if (t === 'camera') spec.entity = def.entity || m.cameras[0];
     if (t === 'person' && !spec.battery) spec.battery = personBattery(h, def.entity);
     return spec;
@@ -5662,8 +6027,8 @@ function userTileBase(def, h, m) {
   if (def.entity) {
     const room = m.areaById[entityArea(h, def.entity)];
     return entTile(def.entity, { name: def.name, icon: def.icon, icon_on: def.icon_on, icon_off: def.icon_off, color_on: def.color_on, color_off: def.color_off, tap: def.tap, hold: def.hold, size: size || [1, 1], showRoom: def.show_room !== false, areaName: room?.name, user: true,
-      power: def.power, color: def.color, confirm: def.confirm, name_off: def.name_off, unit: def.unit,
-      format: def.format, attribute: def.attribute, tick: liveTime(def) ? 30e3 : undefined });
+      power: def.power, color: def.color, confirm: def.confirm, name_off: def.name_off, unit: def.unit, bare: !!def.bare,
+      format: def.format, attribute: def.attribute, accent: def.accent, tick: liveTime(def) ? 30e3 : undefined });
   }
   return null;
 }
@@ -5725,6 +6090,7 @@ function missingEntities(h, page) {
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, k));
   };
   walk(page.sections, 'sections');
+  walk(page.card, 'card');   // a full-screen card page's card
   asList(page.pills).forEach((p) => walk(p, 'pill'));
   if (page.pill && typeof page.pill === 'object') walk(page.pill, 'pill');   // this page's own pill on Home
   for (const a of asList(page.alerts)) {   // the alert rules: a missing one would never fire
@@ -6161,12 +6527,17 @@ function primitiveNotes(h, cfg, sections) {
       if (t.show_when !== undefined) when(where, t.show_when);
       if (t.confirm !== undefined) add(`${where} confirm`, confirmProblems(t.confirm));
       if (t.format !== undefined && !TIME_FORMATS.includes(t.format)) out.push(`${where}: format: ${t.format} isn't one of ${TIME_FORMATS.join(', ')}`);
+      if (t.size !== undefined && sizeRounded(t.size)) out.push(`${where}: size: ${JSON.stringify(t.size)} rounds to the nearest quarter cell`);
+      if (t.phone_size !== undefined && sizeRounded(t.phone_size)) out.push(`${where}: phone_size: ${JSON.stringify(t.phone_size)} rounds to the nearest quarter cell`);
+      if (t.big !== undefined && typeof t.big !== 'boolean') out.push(`${where}: big: ${JSON.stringify(t.big)} isn't true or false (a weather tile's big layout; without it, height decides)`);
+      add(where, accentNotes(t.accent));
     }
   });
   for (const [id, c] of Object.entries(isObj(cfg.customize) ? cfg.customize : {})) {
     if (!isObj(c)) continue;
     keys(`customize ${id}`, c, CUSTOMIZE_KEYS);
     if (c.confirm !== undefined) add(`customize ${id} confirm`, confirmProblems(c.confirm));
+    if (c.size !== undefined && sizeRounded(c.size)) out.push(`customize ${id}: size: ${JSON.stringify(c.size)} rounds to the nearest quarter cell`);
   }
   for (const x of asList(cfg.exclude_entities)) {
     if (isEntityId(x)) continue;
@@ -6261,13 +6632,12 @@ const PAGES = {
     // the photo slideshow (the camera is on Home; widgets.camera: <entity> puts one here instead)
     if (wc.camera && !guest) {
       board.push({ kind: 'camera', entity: wc.camera, area: 'cam' });
-    } else if (guest) {
-      if (gs.slideshow !== false) board.push({ kind: 'slideshow', folder: gs.slideshow || 'samples', interval: wc.slideshow_interval || 60, area: 'cam' });
-    } else if (wc.slideshow !== false) {
-      const found = wc.slideshow ? null : findPhotoFolder(h, page.rebuilder);
-      // still looking (undefined): wait; nothing found (null): the sample photos
-      const folder = wc.slideshow || (found === undefined ? null : found || 'samples');
-      if (folder) board.push({ kind: 'slideshow', folder, interval: wc.slideshow_interval || 60, thumbnail: wc.slideshow_thumbnail, area: 'cam' });
+    } else {
+      // the photo folder (slideshowFolder): the Widgets settings, the auto folder, or the samples;
+      // guests get guest.slideshow or the samples, never the family's photos
+      const folder = slideshowFolder(h, cfg, null, guest, page.rebuilder);
+      if (folder) board.push({ kind: 'slideshow', folder, interval: wc.slideshow_interval || 60,
+        thumbnail: guest ? undefined : wc.slideshow_thumbnail, area: 'cam' });
     }
     return { title: 'Widgets', minimalHead: true, board, boardClass: board.some((t) => t.area === 'next') ? '' : 'noagenda', sections: [] };
   },
@@ -6723,8 +7093,20 @@ const PAGE_CSS = `
 /* Widgets fills the screen edge to edge: no page padding, square corners, no empty header above it
    (the page bar, when shown, stays above the board) */
 .page.boardpage { padding:0; }
-.page.boardpage .head:empty { display:none; }
+.head:empty { display:none; }   /* header: false with nothing else in it: no empty gap */
 .page.boardpage .head:not(:empty) { margin:0; padding:10px clamp(14px, 2.2vw, 28px); }
+/* card: — one Lovelace card edge to edge: no padding, no wallpaper behind it, no header block;
+   the page bar, pills, chips and edit bar float over the card (their taps still land) */
+.page.cardpage { padding:0; background:transparent; }
+.page.cardpage.glass::before { display:none; }
+.page.cardpage.has-dots { padding-bottom:0; }
+.fscard { position:absolute; inset:0; overflow:hidden; }
+.fscard > homeview-tile { display:block; height:100%; }
+.page.cardpage .head { position:absolute; top:0; left:0; right:0; z-index:3; margin:0;
+  padding:10px clamp(14px, 2.2vw, 28px); pointer-events:none; }
+.page.cardpage .head > * { pointer-events:auto; }
+.page.cardpage .palerts { position:absolute; top:10px; left:clamp(14px, 2.2vw, 28px); right:clamp(14px, 2.2vw, 28px); z-index:3; }
+.page.cardpage .note { position:absolute; left:14px; right:14px; bottom:54px; z-index:3; }
 /* the Widgets board: 28 px padding, 20 px gaps on a tablet (scaled down on phones) */
 .page.boardpage .board { border-radius:0; padding:clamp(14px, 2.2vw, 28px); gap:clamp(12px, 1.6vw, 20px);
   height:var(--hv-board-h, 100vh); }
@@ -6937,6 +7319,15 @@ homeview-strategy-editor { display:block; }
 .board.aura::before { content:''; position:absolute; inset:0; z-index:-1; background:var(--g-veil); pointer-events:none; }
 .board > canvas.aura { position:absolute; inset:0; width:100%; height:100%; z-index:-2; opacity:0; transition:opacity 1.2s ease; pointer-events:none; }
 .board > canvas.aura.on { opacity:1; }
+/* background: { photo_aura: true }: the same aura behind a whole page — a fixed layer over the
+   wallpaper (the .page::before) and under everything else, the veil over the photo. The slideshow
+   that drives it is a tile kept off screen (it ticks and shares its state with a visible one). */
+.pgaura { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.pgaura::after { content:''; position:absolute; inset:0; background:var(--hv-pg-veil, var(--g-veil)); pointer-events:none; }
+.pgaura > canvas.aura { position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity 1.2s ease; pointer-events:none; }
+.pgaura > canvas.aura.on { opacity:1; }
+.pgaura-tile { position:fixed; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; z-index:-1; }
+@media (forced-colors: active) { .pgaura { display:none; } }
 /* room for the dots under the last tiles (phones scroll to the bottom) */
 .page.has-dots { padding-bottom:calc(var(--hv-pad) * 2 + 20px); }
 .page.boardpage.has-dots { padding-bottom:0; }
@@ -6946,7 +7337,7 @@ homeview-strategy-editor { display:block; }
 .page.boardpage.has-dots .board { padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 50px); }
 /* reduced motion: no wiggle or pulse; a critical banner gets a steady ring instead */
 @media (prefers-reduced-motion: reduce) {
-  .dots, .dot, .drow, .drow::before, .dot::before, .dname, .fsb, .board > canvas.aura { transition:none; }
+  .dots, .dot, .drow, .drow::before, .dot::before, .dname, .fsb, .board > canvas.aura, .pgaura > canvas.aura { transition:none; }
   .sorting > [data-chip], .sorting > [data-pill] { animation:none; }
   .chp.busy, .txt.busy { animation:none; }
   .palert.critical { animation:none; box-shadow:inset 0 0 0 2.5px ${HV_TONES.alert}; }
@@ -7142,7 +7533,8 @@ class HomeViewPage extends HTMLElement {
     if (this.isConnected && this._page) keepScroll(hvScrollY);
     const keep = { _tiles: this._tiles, _model: this._model, _page: this._page, _head: this._head, _headKey: this._headKey,
       _alertsEl: this._alertsEl, _alertsKey: this._alertsKey, _phone: this._phone, _builtEditing: this._builtEditing, _dark: this._dark, _night: this._night, _pal: this._pal };
-    const style = this._root.getAttribute('style'), board = this._root.classList.contains('boardpage');
+    const style = this._root.getAttribute('style'), board = this._root.classList.contains('boardpage'),
+      cardpage = this._root.classList.contains('cardpage');
     this._swapped = false;
     try { this._rebuild(); } catch (e) {
       console.warn('HomeView: this page couldn\'t be built', e);
@@ -7150,6 +7542,7 @@ class HomeViewPage extends HTMLElement {
       Object.assign(this, keep);
       if (style === null) this._root.removeAttribute('style'); else this._root.setAttribute('style', style);
       this._root.classList.toggle('boardpage', board);
+      this._root.classList.toggle('cardpage', cardpage);
       if (!keep._page) {   // nothing on screen yet: say so (the reason for admins)
         const n = document.createElement('div'); n.className = 'note';
         n.textContent = `HomeView couldn't build this page${this._hass.user?.is_admin ? `: ${e?.message || e}` : '.'}`;
@@ -7258,9 +7651,40 @@ class HomeViewPage extends HTMLElement {
 
     // the user's own sections (pages_config.<page>.sections, rooms.<area>.sections, custom_pages)
     const custom = this._config.page === 'custom' ? customPages(cfg)[this._config.custom] : null;
-    const extra = custom ? custom.sections
+    // background: { photo_aura: true } — a custom page's own, else pages_config.<page>.background
+    const bgCfg = custom?.background ?? cfg.pages_config?.[titleKey]?.background ?? pageCfg.background;
+    // chips: on this page (a custom page's own, else pages_config.<page>.chips): under the title,
+    // as on Home. Home's own come from home.chips (its builder); pages_config.home.chips wins.
+    // Not on a page the guest view hides, and not where there is no title to put them under.
+    const chipsSpec = custom?.chips ?? cfg.pages_config?.[titleKey]?.chips ?? pageCfg.chips;
+    // header: false — no date / title block (build your own Widgets page from bare tiles);
+    // the page bar, pills, chips, people, the ✕ and edit mode's bar stay (see _drawHead)
+    const headerCfg = custom?.header ?? cfg.pages_config?.[titleKey]?.header ?? pageCfg.header;
+    if (headerCfg === false) page.noHead = true;
+    // card: { type: … } — one Lovelace card filling the page (pageCard): no header unless
+    // header: true, no sections, no background; the controls float over it (.cardpage)
+    const fullCard = pageCard(custom, cfg, titleKey);
+    if (fullCard) { page.fullCard = fullCard; if (headerCfg !== true) page.noHead = true; }
+    // accent: — the page's accent colour instead of its tint's (orange = the Widgets board's);
+    // bare tiles without one of their own get the board's orange (see _tile)
+    const accentCfg = custom?.accent ?? cfg.pages_config?.[titleKey]?.accent ?? pageCfg.accent;
+    this._pageAccent = accentCfg;
+    const pageAccent = accentVars(accentCfg, dark);
+    if (pageAccent) for (const [k, v] of Object.entries(pageAccent)) this._root.style.setProperty(k, v);
+    if (chipsSpec !== undefined && !page.minimalHead && !(guest && guestHidden(this._config.path || this._config.page, cfg))) {
+      page.chips = pageChips(h, this._model, cfg, chipsSpec);
+    }
+    const extra = fullCard ? null : custom ? custom.sections
       : this._config.page === 'room' ? cfg.rooms?.[this._config.area]?.sections : pageCfg.sections;
     const userSecs = userSections(extra, h, this._model);
+    // { type: slideshow } in a section: resolve its folder like the Widgets board's (slideshowTile);
+    // no folder (off, or the auto one still being looked for) = no tile, as on Widgets
+    for (const sec of userSecs) {
+      if (sec.tiles.some((t) => t.kind === 'slideshow')) {
+        sec.tiles = sec.tiles.flatMap((t) => (t.kind !== 'slideshow' ? [t]
+          : [slideshowTile(h, cfg, t, guest, this.rebuilder)].filter(Boolean)));
+      }
+    }
     // { type: energy_now / energy_flow } in a page file: the live power sensors the Energy page uses
     if (userSecs.some((sec) => sec.tiles.some((t) => ['energy_now', 'energy_flow'].includes(t.kind) && !isObj(t.power)))) {
       const prefs = getEnergyPrefs(h, this.rebuilder);
@@ -7283,8 +7707,41 @@ class HomeViewPage extends HTMLElement {
     if (this._phone) this._phonePage(h, cfg, page);
 
     this._tiles = [];
+    // the photo-aura background (background:): glass only, off at night, in classic, with
+    // glass.photo_aura: false and with reduced transparency / increased contrast (lookOf) — the
+    // wallpaper shows instead. A hidden slideshow tile drives it, so it ticks, pauses off screen
+    // and shares its folder's state (the same photo) with a visible slideshow tile.
+    const bgSpec = look?.aura && !look.solid && !look.hc && !page.board && !fullCard
+      ? pageBackground(h, cfg, bgCfg, guest, this.rebuilder) : null;
     const whens = [];   // show_when: [{ el, c, grid? }] — shown / hidden live (_applyWhens), kept with the page
     const frag = document.createDocumentFragment();
+    if (bgSpec) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pgaura'; wrap.setAttribute('aria-hidden', 'true');
+      if (bgSpec.veil !== undefined) wrap.style.setProperty('--hv-pg-veil', dark ? `rgb(0 0 0 / ${bgSpec.veil})` : `rgb(255 255 255 / ${bgSpec.veil})`);
+      frag.appendChild(wrap);
+      if (bgSpec.image) {
+        const img = new Image();
+        img.onload = () => photoAura({ _auraHost: wrap }, img);
+        img.src = bgSpec.image;
+      } else if (bgSpec.weatherAura) {
+        // the weather sky, drawn off screen and sampled into the blurred layer (drawWeather is
+        // placed from the clock, so it matches a visible weather_animation tile of the same sky)
+        const t = this._tile({ kind: 'weather_animation', entity: bgSpec.entity, animation: bgSpec.animation, aura: true, size: [1, 1] }, dark);
+        t.className = 'pgaura-tile'; t.setAttribute('aria-hidden', 'true');
+        t._hvFree = true;
+        t._auraHost = wrap;
+        frag.appendChild(t);
+      } else {
+        const t = this._tile({ kind: 'slideshow', folder: bgSpec.folder, interval: bgSpec.interval, thumbnail: bgSpec.thumbnail, size: [1, 1] }, dark);
+        t.className = 'pgaura-tile'; t.setAttribute('aria-hidden', 'true');
+        t._hvFree = true;   // not a grid tile: the layout leaves it alone
+        t._auraHost = wrap;
+        // a photo already resolved drew before the host was set: draw it again, into the layer
+        if (t._slideId) { t._slideId = null; R.slideshow.update(h, t.spec, t); }
+        frag.appendChild(t);
+      }
+    }
     const head = document.createElement('div'); head.className = 'head' + (this._config.page === 'home' ? ' home' : '');
     frag.appendChild(head);
     this._head = head; this._headKey = null;
@@ -7305,7 +7762,7 @@ class HomeViewPage extends HTMLElement {
       if (odd.length) notes.push(`${custom ? `Page “${custom.path}”` : 'Your sections on this page'}: ${odd.slice(0, 6).join(', ')}${odd.length > 6 ? ` and ${odd.length - 6} more` : ''} — left out. Tile types: entity, room, ${USER_TILE_TYPES.join(', ')} or card: (README → Your own tiles). Only admins see this.`);
     }
     if (h.user?.is_admin) {   // show_when, patterns, defaults, format, confirm, section / customize keys
-      const pn = primitiveNotes(h, cfg, extra);
+      const pn = [...primitiveNotes(h, cfg, extra), ...backgroundNotes(bgCfg), ...accentNotes(accentCfg), ...cardPageNotes(custom, fullCard, bgCfg)];
       if (pn.length) notes.push(`${custom ? `Page “${custom.path}”` : 'HomeView'}: ${pn.slice(0, 5).join('; ')}${pn.length > 5 ? ` and ${pn.length - 5} more` : ''} (custom_pages/README.md). Only admins see this.`);
     }
     if (h.user?.is_admin) {
@@ -7316,12 +7773,20 @@ class HomeViewPage extends HTMLElement {
       if (ss.length) notes.push(`HomeView: screensaver — ${ss.map((p) => `“${p}”`).join(', ')} ${ss.length > 1 ? 'aren\'t pages' : 'isn\'t a page'} of this dashboard here, so it's left out (it can open the page bar's pages and pop-up pages). Only admins see this.`);
     }
     for (const t of notes) { const n = document.createElement('div'); n.className = 'note'; n.textContent = t; frag.appendChild(n); }
-    if (!page.board && !page.sections.some((x) => x.tiles.length) && !notes.length) {
+    if (!page.board && !fullCard && !page.sections.some((x) => x.tiles.length) && !notes.length) {
       const n = document.createElement('div'); n.className = 'note';
       n.textContent = this._config.page === 'custom' ? 'This page has no tiles yet. Add some under custom_pages → sections → tiles.' : 'Nothing to show here yet.';
       frag.appendChild(n);
     }
     this._root.classList.toggle('boardpage', !!page.board);
+    this._root.classList.toggle('cardpage', !!fullCard);
+    if (fullCard) {
+      const wrap = document.createElement('div'); wrap.className = 'fscard';
+      const t = this._tile({ kind: 'card', card: fullCard, bare: true, fullCard: true, size: [1, 1] }, dark);
+      t._hvFree = true;   // not a grid tile: the layout leaves it alone
+      wrap.appendChild(t);
+      frag.appendChild(wrap);
+    }
     if (page.board) {
       const b = document.createElement('div'); b.className = `board${page.boardClass ? ` ${page.boardClass}` : ''}`;
       const bh = night ? 28 : page.hue ?? pd.hue ?? 200;
@@ -7329,7 +7794,7 @@ class HomeViewPage extends HTMLElement {
         '--hv-board': night ? 'hsl(28 10% 8%)' : dark ? `hsl(${bh} 12% 15%)` : `hsl(${bh} 13% 72%)`,
         '--hv-fg': night ? '#CFC4B8' : dark ? '#EEF2F3' : '#15191B', '--hv-fg2': night ? 'hsl(28 8% 58%)' : dark ? `hsl(${bh} 8% 66%)` : `hsl(${bh} 9% 24%)`,
         // the weekday in a deeper orange on the light board (3.6 : 1 for its big type; the accent was 1.7)
-        '--hv-accent': dark ? '#FF9F45' : '#E8640C', '--hv-accent-tx': dark ? '#FF9F45' : '#9A3A00', '--hv-clock-num': 'var(--hv-fg)', '--hv-line': dark ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.14)',
+        ...accentVars(true, dark), '--hv-line': dark ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.14)',
         '--hv-tile': 'transparent', '--hv-pill': dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.35)',
         // glass: secondary text a little lighter over the dark photo aura
         ...(look && dark && !night ? { '--hv-fg2': `hsl(${bh} 8% 70%)` } : {}) }));
@@ -7420,7 +7885,8 @@ class HomeViewPage extends HTMLElement {
         // a forecast: as tall as its days need (it used to get 5 rows whatever it held, and cut the last days);
         // a small weather tile: the one-line weather, 2 rows (it got 5)
         if (t.kind === 'forecast' && !t.bare && !t.phoneSpan) { out.push({ ...t, phoneSpan: [2, 'auto'] }); continue; }
-        if (t.kind === 'weather' && !t.phoneSpan && !t.place && (t.size?.[1] ?? 2) < 2) { out.push({ ...t, compact: true, phoneSpan: [2, 2] }); continue; }
+        // big: true keeps its big layout here too; big: false takes the one line at any height
+        if (t.kind === 'weather' && !t.phoneSpan && !t.place && t.big !== true && (t.big === false || (t.size?.[1] ?? 2) < 2)) { out.push({ ...t, compact: true, phoneSpan: [2, 2] }); continue; }
         if (['entity', 'room_lights', 'energy_device', 'room_power', 'add'].includes(t.kind) && !sec.layout) { out.push({ ...t, row: true }); continue; }
         out.push(t);
       }
@@ -7928,6 +8394,8 @@ class HomeViewPage extends HTMLElement {
     if ((spec.kind === 'person' || (spec.kind === 'member_hero' && spec.person)) && spec.staleMin === undefined) {
       spec = { ...spec, staleMin: locationStaleMinutes(this._config.options) };
     }
+    // the weather animation quiets down on the night face, like the photos
+    if (spec.kind === 'weather_animation' && spec.night === undefined) spec = { ...spec, night: !!this._night };
     // customize: per-entity name / icon / size / tap from the config
     const cz = spec.entity && this._config.options?.customize?.[spec.entity];
     if (cz && ['entity', 'camera', 'person'].includes(spec.kind)) {
@@ -7939,6 +8407,10 @@ class HomeViewPage extends HTMLElement {
     const czc = spec.kind === 'entity' ? cz?.confirm : spec.kind === 'button' && spec.toggle ? this._config.options?.customize?.[spec.toggle]?.confirm : undefined;
     if (czc !== undefined && spec.confirm === undefined) spec = { ...spec, confirm: czc };
     const t = document.createElement('homeview-tile');
+    // bare: true off the Widgets board keeps the board's glass: forecast / agenda on a clear-glass
+    // pane, date / clock with the soft shadow (the board marks its areas a-weather / a-next / …)
+    if (spec.bare && ['forecast', 'agenda'].includes(spec.kind)) t.classList.add('hv-pane');
+    if (spec.bare && ['date', 'clock'].includes(spec.kind)) t.classList.add('hv-bigshadow');
     t._hvDark = !!this._dark;   // embedded HA cards render in the page's mode (cardHass)
     if (spec.hiddenEnt || spec.hiddenRoom) t.title = spec.hiddenEnt === 'pattern' ? 'Hidden by a pattern in exclude_entities' : 'Hidden — tap the eye to show it again';
     t.spec = spec;
@@ -7946,6 +8418,11 @@ class HomeViewPage extends HTMLElement {
     const edit = this._editFor(spec);
     if (edit) t.edit = edit;
     if (spec.hue !== undefined) t.setAttribute('style', this._pal ? hueStyle(spec.hue, this._dark, this._night) : hueStyle(spec.hue, dark));
+    // accent: the tile's own wins; a bare tile with none (and no page accent:) gets the Widgets
+    // board's orange, so a DIY widgets page's date / clock match the board, not the page tint
+    const tileAccent = spec.accent !== undefined ? accentVars(spec.accent, this._dark ?? dark)
+      : spec.bare && this._pageAccent === undefined ? accentVars(true, this._dark ?? dark) : null;
+    if (tileAccent) for (const [k, v] of Object.entries(tileAccent)) t.style.setProperty(k, v);
     if (spec.hiddenEnt || spec.hiddenRoom) t.style.opacity = '0.6';
     t._hvSize = spec.size || [1, 1];
     this._tiles.push(t);
@@ -8027,6 +8504,11 @@ class HomeViewPage extends HTMLElement {
         if (top >= 0 && board.isConnected) board.style.setProperty('--hv-board-h', `${Math.max(420, Math.round(layoutHeight(cfg) - top - below))}px`);
       });
     }
+    // Fractional sizes (2x2.5, to the quarter cell: parseSize): a grid holding one subdivides ×4 —
+    // four quarter columns / rows per cell, the gaps counted in, so a 1x1 tile in it is exactly the
+    // usual cell and every tile's span is a whole number of quarters. Grids without fractions (and
+    // the rows / pills / keypad layouts, whose tiles are _hvFree) are untouched.
+    const spans = new Map(), subGrids = new Set();
     for (const t of this._tiles) {
       if (t._hvFree) continue;
       let [sw, sh] = t._hvSize;
@@ -8036,25 +8518,41 @@ class HomeViewPage extends HTMLElement {
         if (span) [sw, sh] = span;
         else if (t.spec?.row) { sh = 1; sw = sw >= 2 ? 2 : 1; }
         else if (k === 'card') { sw = 2; sh = sh === 'auto' ? 'auto' : Math.max(2, (sh || 2) * 3); }
-        else { sw = Math.min(2, sw === 'half' || sw === 'full' ? 2 : sw); sh = Math.max(1, sh * 2); }
+        else { sw = Math.min(2, sw === 'half' || sw === 'full' ? 2 : sw); sh = Math.max(0.5, sh * 2); }
       }
       if (sw === 'half') sw = cols >= 4 ? Math.ceil(cols / 2) : cols;
       if (sw === 'full') sw = cols;
       // height "auto": the rows the card needs (measured by the tile; 2 until it is)
       const auto = phone && t.spec?.phoneSpan ? t.spec.phoneSpan[1] === 'auto' : t._hvSize[1] === 'auto';
       if (auto) { t._hvAuto = () => this._layoutSoon(); sh = t._hvAutoH ? Math.max(1, Math.ceil((t._hvAutoH + gap) / (row + gap))) : 2; }
-      t.style.gridColumn = `span ${Math.min(sw, cols)}`;
-      t.style.gridRow = `span ${sh}`;
+      sw = Math.min(sizeCell(sw), cols); sh = sizeCell(sh);
+      spans.set(t, [sw, sh]);
+      const g = t.parentElement;
+      if (g?.classList?.contains('grid') && (sw % 1 || sh % 1)) subGrids.add(g);
     }
-    // lists (a room's devices): sizes set in edit mode span the list's columns (as many as it has)
+    for (const g of this._subGrids || []) {   // subdivided on an earlier layout (a resize, an edit)
+      if (!subGrids.has(g)) { g.style.gridTemplateColumns = ''; g.style.gridAutoRows = ''; }
+    }
+    for (const g of subGrids) {
+      g.style.gridTemplateColumns = `repeat(${cols * 4}, minmax(0, 1fr))`;
+      g.style.gridAutoRows = `${(row - 3 * gap) / 4}px`;
+    }
+    this._subGrids = subGrids;
+    for (const [t, [sw, sh]] of spans) {
+      const f = subGrids.has(t.parentElement) ? 4 : 1;
+      t.style.gridColumn = `span ${Math.round(sw * f)}`;
+      t.style.gridRow = `span ${Math.round(sh * f)}`;
+    }
+    // lists (a room's devices): sizes set in edit mode span the list's columns (as many as it has);
+    // a fractional size there rounds up (the list's columns aren't the page grid's)
     for (const g of this._root.querySelectorAll('.grid.rows')) {
       if (![...g.children].some((t) => t._hvRowSpan)) continue;   // reading the columns forces a layout
       const n = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
       for (const t of g.children) {
         if (!t._hvRowSpan) continue;
         const [sw, sh] = t._hvRowSpan;
-        t.style.gridColumn = `span ${Math.max(1, Math.min(n, typeof sw === 'number' ? sw : n))}`;
-        t.style.gridRow = `span ${phone ? 1 : (typeof sh === 'number' ? sh : 1)}`;
+        t.style.gridColumn = `span ${Math.max(1, Math.min(n, typeof sw === 'number' ? Math.ceil(sw) : n))}`;
+        t.style.gridRow = `span ${phone ? 1 : (typeof sh === 'number' ? Math.ceil(sh) : 1)}`;
       }
     }
     // the camera wall (Cameras; tablets and browsers, 2–9 cameras): all of them on one screen, like
@@ -8211,10 +8709,7 @@ class HomeViewPage extends HTMLElement {
     const headIcons = iconPool(head);
     // phones: the chips and the people on one row (avatars right)
     const cprow = this._phone && chips.length && people.length;
-    head.innerHTML = page.minimalHead ? `${topbar}${editbar}` : `${topbar}<div class="tblock">
-        <div class="date">${esc(today)}</div>
-        <div class="title">${menuBtn}${updBtn}<span class="tt"${titleHold || (canEdit && !editing) ? ' data-title' : ''}${titleHold ? ' data-title-hold' : ''}${canEdit && !editing ? ' title="Double-tap to edit"' : ''}>${esc(this._phone && page.greet && h.user?.name && !editing ? `Hi ${h.user.name.split(' ')[0]}` : page.title)}</span>${editing && canEdit ? '<button class="back hb" data-rename title="Rename this page" aria-label="Rename this page"><ha-icon icon="mdi:rename-outline"></ha-icon></button>' : ''}${roomSub ? `<span class="sub">${esc(roomSub)}</span>` : ''}${this._builtGuest ? '<button class="gchip" data-guest title="Guest view: person pages, cameras and calendars are hidden">Guest</button>' : ''}</div>
-        ${cprow ? '<div class="cprow">' : ''}${chips.length ? `<div class="chips">${chips.map((c, i) => {
+    const chipsPeople = `${cprow ? '<div class="cprow">' : ''}${chips.length ? `<div class="chips">${chips.map((c, i) => {
           const L = looks[i], st = h.states[c.entity];
           const icon = (isActive(st) ? c.icon_on : c.icon_off) || c.icon || L.icon;
           // a switch-like chip says whether it's on (aria-pressed); an offline one keeps its icon, badged
@@ -8231,15 +8726,29 @@ class HomeViewPage extends HTMLElement {
           // home: a green ring; away: faded, greyer, with a location pin (not by colour alone)
           const home = st.state === 'home', where = `${nm} · ${hassState(h, st)}`;
           return `<div class="avatar${home ? ' home' : ' away'}" data-more="${esc(id)}" title="${esc(where)}" role="button" tabindex="0" aria-label="${esc(where)}">${pic ? `<img src="${esc(pic)}" alt="">` : `<span class="al">${esc(nm.slice(0, 1).toUpperCase())}</span>`}${home ? '' : '<span class="aw" aria-hidden="true"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span>'}</div>`;
-        }).join('')}</div>` : ''}${cprow ? '</div>' : ''}
-      </div>
-      ${page.close ? '<button class="back xclose" data-close-page title="Close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button>' : ''}
-      ${pills.length ? `<div class="pills">${shownPills.map(([id, p]) => `<button class="pill${p.alert ? ' alert' : p.tone ? ` t-${p.tone}` : p.active ? ' t-on' : ''}" data-pill="${id}"><i data-i="${esc(p.icon)}"></i><span class="pt">${esc(p.text)}</span>${p.popup ? '<ha-icon icon="mdi:chevron-right" style="--mdc-icon-size:15px;opacity:.6"></ha-icon>' : ''}</button>`).join('')}</div>` : ''}${editbar}`;
+        }).join('')}</div>` : ''}${cprow ? '</div>' : ''}`;
+    const guestBtn = this._builtGuest ? '<button class="gchip" data-guest title="Guest view: person pages, cameras and calendars are hidden">Guest</button>' : '';
+    const closeBtn = page.close ? '<button class="back xclose" data-close-page title="Close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button>' : '';
+    const pillsHtml = pills.length ? `<div class="pills">${shownPills.map(([id, p]) => `<button class="pill${p.alert ? ' alert' : p.tone ? ` t-${p.tone}` : p.active ? ' t-on' : ''}" data-pill="${id}"><i data-i="${esc(p.icon)}"></i><span class="pt">${esc(p.text)}</span>${p.popup ? '<ha-icon icon="mdi:chevron-right" style="--mdc-icon-size:15px;opacity:.6"></ha-icon>' : ''}</button>`).join('')}</div>` : '';
+    // header: false — no date / title block; the page bar, pills, chips, people, the Guest label,
+    // the ✕ and (while editing) the edit bar stay, and edit mode shows the title again (rename,
+    // and which page you're on). With nothing left the head is empty and takes no room (.head:empty).
+    const noHead = !!page.noHead && !editing;
+    const bareHead = noHead && (menuBtn || updBtn || chips.length || people.length || guestBtn)
+      ? `<div class="tblock"><div class="title">${menuBtn}${updBtn}${guestBtn}</div>${chipsPeople}</div>` : '';
+    head.innerHTML = page.minimalHead ? `${topbar}${editbar}`
+      : noHead ? `${topbar}${bareHead}${closeBtn}${pillsHtml}${editbar}`
+      : `${topbar}<div class="tblock">
+        <div class="date">${esc(today)}</div>
+        <div class="title">${menuBtn}${updBtn}<span class="tt"${titleHold || (canEdit && !editing) ? ' data-title' : ''}${titleHold ? ' data-title-hold' : ''}${canEdit && !editing ? ' title="Double-tap to edit"' : ''}>${esc(this._phone && page.greet && h.user?.name && !editing ? `Hi ${h.user.name.split(' ')[0]}` : page.title)}</span>${editing && canEdit ? '<button class="back hb" data-rename title="Rename this page" aria-label="Rename this page"><ha-icon icon="mdi:rename-outline"></ha-icon></button>' : ''}${roomSub ? `<span class="sub">${esc(roomSub)}</span>` : ''}${guestBtn}</div>
+        ${chipsPeople}
+      </div>${closeBtn}${pillsHtml}${editbar}`;
     head.querySelector('[data-close-page]')?.addEventListener('click', () => this._closePage());
     fillIcons(head, h, headIcons);
     if (editing && canEdit) {
       const cb = head.querySelector('.chips'), pb = head.querySelector('.pills');
-      if (cb) this._sortable(cb, '[data-chip]', 'chip', (order) => this._saveChipOrder(chips, order));
+      // only Home's chips drag: the order is saved to home.chips (a page's own chips: is YAML)
+      if (cb && onHome) this._sortable(cb, '[data-chip]', 'chip', (order) => this._saveChipOrder(chips, order));
       if (pb) this._sortable(pb, '[data-pill]', 'pill', (order) => this._savePillOrder(order), (id) => {
         const [, , d] = this._pills.find(([i]) => String(i) === String(id)) || [];
         if (d?.pill === 'warnings') this._warningsSheet();   // tap the Warnings pill: edit the warnings

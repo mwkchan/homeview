@@ -131,6 +131,12 @@ export function validate(schema, node, value, path, out = []) {
     return out;
   }
   if (Array.isArray(value)) {
+    // a size as [width, height] (2x2.5 written [2, 2.5]; full / half / auto as words)
+    if (has('size')) {
+      const cell = (x) => typeof x === 'number' || ['full', 'half', 'auto'].includes(x);
+      if (!(value.length === 2 && value.every(cell))) say('a size list is [width, height], e.g. [2, 2.5]');
+      return out;
+    }
     const lists = toks.filter((t) => t.endsWith('[]') || t === 'list');
     if (!lists.length) { say(`a list is not allowed here (${node.type})`); return out; }
     const item = itemOf(schema, node);

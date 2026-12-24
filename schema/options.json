@@ -73,6 +73,38 @@
           { "name": "title", "type": "string", "since": "0.1.0", "description": "The page's title and its name in the page bar (✎ in edit mode)." },
           { "name": "icon", "type": "icon", "since": "0.1.0", "description": "The page's icon in the page bar." },
           { "name": "color", "type": "color", "since": "0.1.0", "description": "The page's tint: a colour name (red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink, brown, grey …) or a hue 0–360." },
+          { "name": "accent", "type": "string | number | boolean", "since": "unreleased", "description": "The page's accent colour instead of its tint's: `orange` (the Widgets board's orange), a colour name or hue 0–360, or a CSS colour. Without it, `bare:` tiles still get the board's orange." },
+          {
+            "name": "background", "type": "boolean | object", "since": "unreleased",
+            "description": "An aura background for the page: `true` or `{ photo_aura: true, … }` for the slideshow photo, `{ weather_aura: true }` for the weather sky (the keys below).",
+            "keys": [
+              { "name": "photo_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The Widgets photo aura behind the whole page: the slideshow's current photo, blurred, under a veil. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency." },
+              { "name": "slideshow", "type": "string", "since": "unreleased", "description": "Its own photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder. `false` = no background. Guests always get `guest.slideshow` or the sample photos." },
+              { "name": "slideshow_interval", "type": "number", "since": "unreleased", "description": "Change photo every this many seconds; without it, the Widgets interval." },
+              { "name": "image", "type": "string", "since": "unreleased", "description": "A fixed picture instead of a slideshow, e.g. `/local/wallpaper.jpg` (guests still get the guest slideshow)." },
+              { "name": "veil", "type": "number", "since": "unreleased", "description": "How strong the veil over the photo is, 0 to 1; without it, the Widgets board's veil." },
+              { "name": "weather_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private)." },
+              { "name": "entity", "type": "entity", "since": "unreleased", "description": "With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has." },
+              { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." }
+            ]
+          },
+          {
+            "name": "chips", "type": "list | boolean", "since": "unreleased",
+            "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
+            "item": { "keys": [
+              { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity." },
+              { "name": "name", "type": "string", "since": "unreleased", "description": "Its name (in the confirm sheet)." },
+              { "name": "icon_on", "type": "icon", "since": "unreleased", "description": "The icon while on." },
+              { "name": "icon_off", "type": "icon", "since": "unreleased", "description": "The icon while off." },
+              { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour." },
+              { "name": "confirm", "type": "boolean | string | object", "keys_ref": "confirm", "since": "unreleased", "description": "Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`)." },
+              { "name": "off_warn", "type": "boolean", "since": "unreleased", "description": "Amber while off (something that should stay on)." },
+              { "name": "tap", "type": "string", "values": ["more-info"], "since": "unreleased", "description": "`more-info`: open the details instead of switching." },
+              { "name": "label", "type": "string", "since": "unreleased", "description": "A short word beside the icon on tablets and in a browser (\"Auto lights\"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one." }
+            ] }
+          },
+          { "name": "header", "type": "boolean", "default": true, "since": "unreleased", "description": "`false` = no date / title block at the top (build your own Widgets page from `bare:` tiles); the page bar, pills, chips and people stay, and edit mode shows the title again." },
+          { "name": "card", "type": "object", "since": "unreleased", "description": "Your own page only: one Lovelace card filling the whole page, edge to edge — no header (unless `header: true`), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`." },
           { "name": "sections", "type": "object[]", "item": { "ref": "section" }, "since": "0.2.0", "description": "Your own sections on this page (see [Your own tiles, cards and pages](#your-own-tiles-cards-and-pages))." },
           { "name": "hold", "type": "page", "since": "0.8.8", "description": "Hold the page's title to open this page (a path), e.g. `admin`." },
           { "name": "popup", "type": "boolean", "default": false, "since": "0.8.9", "description": "A built-in page as a pop-up: not in the page bar or the swipe order, opened from its pill (Energy); ✕ goes back." }
@@ -155,7 +187,7 @@
           { "name": "icon_off", "type": "icon", "since": "0.8.10", "description": "The icon while it's off." },
           { "name": "color_on", "type": "color", "since": "0.8.10", "description": "The icon's colour while on: `green`, `amber`, `red`, `orange`, `blue` (the [colour code](#colours)) or a CSS colour (`#hex`, a name, `rgb()` / `hsl()`, `var(--…)`)." },
           { "name": "color_off", "type": "color", "since": "0.8.10", "description": "The icon's colour while off." },
-          { "name": "size", "type": "size", "since": "0.2.0", "description": "`WxH` in grid cells: `1x1`, `2x1`, `2x2` … (⤢ in edit mode)." },
+          { "name": "size", "type": "size", "since": "0.2.0", "description": "`WxH` in grid cells: `1x1`, `2x1`, `2x2`, `2x2.5` … — fractions to the quarter cell (⤢ in edit mode)." },
           { "name": "tap", "type": "string", "since": "0.2.0", "description": "`more-info`, `toggle`, `none`, or a page path to open." },
           { "name": "hold", "type": "string", "since": "0.8.8", "description": "`more-info`, `toggle` (switch it on a hold), `none`, or a page path to open (the TV tile → a Media page). `tap: more-info` + `hold: toggle`: a stray tap can't switch it." },
           { "name": "hidden", "type": "boolean", "default": false, "since": "0.2.0", "description": "Hide it everywhere (👁 in edit mode)." },
@@ -603,9 +635,41 @@
         { "name": "title", "type": "string", "default": "Page", "since": "0.2.0", "description": "The big title at the top." },
         { "name": "icon", "type": "icon", "default": "mdi:view-grid-outline", "since": "0.2.0", "description": "The icon in the page bar." },
         { "name": "color", "type": "color", "auto": "a blue-grey tint (hue 200)", "since": "0.2.0", "description": "The page's tint: a colour name or a hue 0–360." },
+        { "name": "accent", "type": "string | number | boolean", "since": "unreleased", "description": "The page's accent colour instead of its tint's: `orange` (the Widgets board's orange), a colour name or hue 0–360, or a CSS colour. Without it, `bare:` tiles still get the board's orange." },
+        {
+          "name": "background", "type": "boolean | object", "since": "unreleased",
+          "description": "An aura background for the page: `true` or `{ photo_aura: true, … }` for the slideshow photo, `{ weather_aura: true }` for the weather sky (the keys below).",
+          "keys": [
+            { "name": "photo_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The Widgets photo aura behind the whole page: the slideshow's current photo, blurred, under a veil. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency." },
+            { "name": "slideshow", "type": "string", "since": "unreleased", "description": "Its own photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder. `false` = no background. Guests always get `guest.slideshow` or the sample photos." },
+            { "name": "slideshow_interval", "type": "number", "since": "unreleased", "description": "Change photo every this many seconds; without it, the Widgets interval." },
+            { "name": "image", "type": "string", "since": "unreleased", "description": "A fixed picture instead of a slideshow, e.g. `/local/wallpaper.jpg` (guests still get the guest slideshow)." },
+            { "name": "veil", "type": "number", "since": "unreleased", "description": "How strong the veil over the photo is, 0 to 1; without it, the Widgets board's veil." },
+            { "name": "weather_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private)." },
+            { "name": "entity", "type": "entity", "since": "unreleased", "description": "With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has." },
+            { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." }
+          ]
+        },
+        { "name": "header", "type": "boolean", "default": true, "since": "unreleased", "description": "`false` = no date / title block at the top (build your own Widgets page from `bare:` tiles); the page bar, pills, chips and people stay, and edit mode shows the title again." },
+        { "name": "card", "type": "object", "since": "unreleased", "description": "One Lovelace card filling the whole page, edge to edge — no header (unless `header: true`), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`." },
         { "name": "subview", "type": "boolean", "default": false, "since": "0.8.8", "description": "Not in the page bar or the swipe order: opened by a hold (or tap) that names it, with a ✕ that goes back." },
         { "name": "admin_only", "type": "boolean", "default": false, "since": "0.8.8", "description": "Only for viewers who see every page: admins (unless `access` gives them a list) and logins with `access: all`." },
         { "name": "pills", "type": "boolean", "default": false, "since": "0.2.0", "description": "The status pills at the top, as on Home." },
+        {
+          "name": "chips", "type": "list | boolean", "since": "unreleased",
+          "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
+          "item": { "keys": [
+            { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity." },
+            { "name": "name", "type": "string", "since": "unreleased", "description": "Its name (in the confirm sheet)." },
+            { "name": "icon_on", "type": "icon", "since": "unreleased", "description": "The icon while on." },
+            { "name": "icon_off", "type": "icon", "since": "unreleased", "description": "The icon while off." },
+            { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour." },
+            { "name": "confirm", "type": "boolean | string | object", "keys_ref": "confirm", "since": "unreleased", "description": "Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`)." },
+            { "name": "off_warn", "type": "boolean", "since": "unreleased", "description": "Amber while off (something that should stay on)." },
+            { "name": "tap", "type": "string", "values": ["more-info"], "since": "unreleased", "description": "`more-info`: open the details instead of switching." },
+            { "name": "label", "type": "string", "since": "unreleased", "description": "A short word beside the icon on tablets and in a browser (\"Auto lights\"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one." }
+          ] }
+        },
         {
           "name": "pill", "type": "boolean | object", "since": "0.8.9",
           "description": "A pill on Home, for everyone who gets the page: tap = this page, hold = the entity's details. `true` = the page's title and icon.",
@@ -651,12 +715,12 @@
       "title": "A tile",
       "anchor": "tile-keys",
       "keys": [
-        { "name": "entity", "type": "entity", "since": "0.2.0", "for": "entity, camera, person, chart, fader, weather, forecast", "description": "The entity (a tile that's only an entity can be written as its id)." },
-        { "name": "type", "type": "string", "values": ["entity", "room", "clock", "weather", "forecast", "date", "next_event", "agenda", "camera", "person", "chart", "button", "fader", "air", "energy_now", "energy_flow", "energy_share"], "default": "entity", "since": "0.2.0", "description": "The tile's kind. An unknown type is left out with a note for admins. `energy_share`: a share of one statistic in another over the period of the page's energy date bar (a gauge; keys `numerator`, `denominator`, `invert`, `severity`, `caption`)." },
+        { "name": "entity", "type": "entity", "since": "0.2.0", "for": "entity, camera, person, chart, fader, weather, forecast, weather_animation", "description": "The entity (a tile that's only an entity can be written as its id)." },
+        { "name": "type", "type": "string", "values": ["entity", "room", "clock", "weather", "forecast", "date", "next_event", "agenda", "camera", "person", "chart", "button", "fader", "air", "energy_now", "energy_flow", "energy_share", "slideshow", "weather_animation"], "default": "entity", "since": "0.2.0", "description": "The tile's kind. An unknown type is left out with a note for admins. `energy_share`: a share of one statistic in another over the period of the page's energy date bar (a gauge; keys `numerator`, `denominator`, `invert`, `severity`, `caption`)." },
         { "name": "card", "type": "object", "since": "0.2.0", "for": "card", "description": "Any Lovelace card's config, HACS cards included: `{ card: { type: thermostat, entity: climate.hallway } }`." },
         { "name": "area", "type": "area", "since": "0.2.0", "for": "room", "description": "The room's area id." },
-        { "name": "size", "type": "size", "auto": "1x1 (widgets and cards: their own)", "since": "0.2.0", "description": "`WxH` in grid cells (`2x1`, `4x2` …), or `full` / `half` the page's width with a height (`full x 3`); a height of `auto` fits a card's content. It shrinks on narrow screens." },
-        { "name": "phone_size", "type": "size", "since": "0.8.9", "description": "The size on phones (2 columns, 64 px rows), e.g. `2x5`." },
+        { "name": "size", "type": "size", "auto": "1x1 (widgets and cards: their own)", "since": "0.2.0", "description": "`WxH` in grid cells (`2x1`, `4x2`, `2x2.5` … — fractions to the quarter cell), or `full` / `half` the page's width with a height (`full x 3`); a height of `auto` fits a card's content. It shrinks on narrow screens." },
+        { "name": "phone_size", "type": "size", "since": "0.8.9", "description": "The size on phones (2 columns, 64 px rows), e.g. `2x5`; fractions to the quarter cell." },
         { "name": "name", "type": "string", "since": "0.2.0", "for": "entity, camera, button, fader, energy_share", "description": "Its name." },
         { "name": "numerator", "type": "entity", "since": "0.9.2", "for": "energy_share", "description": "The statistic whose share is shown (an energy sensor with long-term statistics: `state_class: total_increasing` or `total`), e.g. the kWh taken from the grid in peak hours." },
         { "name": "denominator", "type": "entity", "since": "0.9.2", "for": "energy_share", "description": "The statistic it's a share of, e.g. the house's kWh in peak hours. Its total over the period is the 100 %; about 0 shows \"—\" (a weekend for a weekday window, or before its statistics began)." },
@@ -708,6 +772,13 @@
         { "name": "format", "type": "string", "values": ["time", "date", "datetime", "relative", "until", "since"], "since": "0.9.0", "for": "entity, entity (pills)", "description": "Show a time (an `input_datetime`, a date / time entity, a timestamp sensor, or the `attribute` that holds one) as `time` \"6:30 AM\", `date` \"Thu, Nov 13\", `datetime`, `relative` \"in 2 hours\", `until` \"2 h 5 min\" or `since` \"3 h 20 min\" (the last three redraw every 30 s)." },
         { "name": "dim", "type": "entity", "since": "0.8.13", "for": "button", "description": "A lit button shows as an outline while this entity is off." },
         { "name": "mute", "type": "entity", "since": "0.8.13", "for": "fader", "description": "An `input_boolean` that mutes it (tap the icon); muted faders are grey with MUTED." },
+        { "name": "bare", "type": "boolean", "default": false, "since": "unreleased", "description": "`true` = no tile background, the Widgets board's look: date and clock bare (with the board's proportions and its orange accent), forecast and agenda on a clear-glass pane in glass style; any other tile (an entity, a card) simply transparent." },
+        { "name": "accent", "type": "string | number | boolean", "since": "unreleased", "description": "The tile's accent colour: `orange` (the Widgets board's), a colour name or hue 0–360, or a CSS colour; `false` on a `bare:` tile keeps the page's accent instead of the board's orange. Without it, a `bare:` tile gets the board's orange (or the page's `accent:`)." },
+        { "name": "slideshow", "type": "string | false", "since": "unreleased", "for": "slideshow", "description": "Its photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder, else the first folder named Photos under Media, else the sample photos. `false` = no tile. Guests always get `guest.slideshow` or the sample photos." },
+        { "name": "slideshow_interval", "type": "number", "since": "unreleased", "for": "slideshow", "description": "Change photo every this many seconds; without it, the Widgets interval." },
+        { "name": "slideshow_thumbnail", "type": "string", "since": "unreleased", "for": "slideshow", "description": "A smaller copy to try first, e.g. `{dir}/.@__thumb/s800{name}` on a QNAP NAS; without it, the Widgets setting." },
+        { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "for": "weather_animation", "description": "`false` = a still sky (it still follows the condition and the sun). Reduced motion is always still." },
+        { "name": "big", "type": "boolean", "auto": "height 2 or more", "since": "unreleased", "for": "weather", "description": "The weather tile's layout: `true` = the big one (huge temperature, condition, the weather line) at any height, e.g. on a `2x1.25` (the big layout scales to fit); `false` = the small one-line tile even at height 2 or more. Without it, height decides. On a phone `true` keeps the big layout and `false` takes the phone's one line." },
         { "name": "show_when", "type": "entity | object | list | boolean", "keys_ref": "condition", "item": { "ref": "condition" }, "since": "0.9.0", "description": "Show the tile only while this condition holds, live: an entity (while it's on), `{ entity, state / state_not }`, `{ entity, above / below }`, `{ user: [...] }`, `{ admin: true }`, `and:` / `or:` / `not:` (a list = all of them), or Home Assistant's own `condition:` shapes (keys: [A condition](#a-condition-show_when)). Edit mode shows the hidden ones faded." }
       ]
     },

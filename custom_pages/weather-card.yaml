@@ -1,0 +1,16 @@
+# weather-card.yaml — one Lovelace card, filling the whole page.
+#
+# card: is the whole page: no header, no sections, no background or wallpaper, no border —
+# the card edge to edge, with HomeView's page bar, pills, chips, dots and swipe floating
+# over it. Any Lovelace card works, HACS cards included; here a weather card.
+#
+# Copy it to /config/homeview/custom_pages/weather-card.yaml, point entity: at your weather
+# entity, then put weather-card in pages: (or open it with a hold: / tap: that names it).
+
+path: weather-card
+title: Weather
+icon: mdi:weather-partly-cloudy
+card: { type: custom:cielo-weather-card, entity: weather.home }
+# pills: true        # the status pills, floating over the card
+# chips: true        # Home's control chips, floating over the card
+# header: true       # the date / title block back, over the card

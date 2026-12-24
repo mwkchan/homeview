@@ -81,9 +81,10 @@ strategy:
             # Any Lovelace card's config, HACS cards included: { card:
             # { type: thermostat, entity: climate.hallway } }
             - card: { type: history-graph, entities: [sensor.soil_moisture] }
-              size: 4x2           # WxH in grid cells (2x1, 4x2 …), or full / half the page's width with a
-                                  # height (full x 3); a height of auto fits a card's content. It shrinks on
-                                  # narrow screens (default: 1x1 (widgets and cards: their own))
+              size: 4x2           # WxH in grid cells (2x1, 4x2, 2x2.5 … — fractions to the quarter cell), or
+                                  # full / half the page's width with a height (full x 3); a height of auto
+                                  # fits a card's content. It shrinks on narrow screens (default: 1x1 (widgets
+                                  # and cards: their own))
     shed:
       hidden: true                # Leave the room out, like hide_rooms (default: false)
 
@@ -102,7 +103,8 @@ strategy:
     light.lamp_3:
       name: Reading lamp          # The tile's name (✎ in edit mode)
       icon: mdi:floor-lamp        # The tile's icon (◇ in edit mode)
-      size: 2x1                   # WxH in grid cells: 1x1, 2x1, 2x2 … (⤢ in edit mode)
+      size: 2x1                   # WxH in grid cells: 1x1, 2x1, 2x2, 2x2.5 … — fractions to the quarter cell
+                                  # (⤢ in edit mode)
     cover.garage_door:
       icon_on: mdi:garage-open    # The icon while it's on (open, unlocked …)
       icon_off: mdi:garage        # The icon while it's off

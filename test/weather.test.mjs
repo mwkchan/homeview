@@ -12,7 +12,7 @@ import { loadHomeView, makeHass, El } from './harness.mjs';
 
 await loadHomeView();   // the browser stubs
 const NAMES = ['R', 'PAGES', 'buildModel', 'cache', 'getForecast', 'weatherGlance', 'weatherFoot', 'wxFit', 'fcDay', 'dayLabel', 'WX_RAIN_MIN',
-  'HomeViewPage', 'tempHue'];
+  'HomeViewPage', 'tempHue', 'userTile', 'primitiveNotes'];
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'homeview-weather-'));
 writeFileSync(join(dir, 'hv.mjs'), `${readFileSync(join(here, '..', 'dist', 'homeview.js'), 'utf8')}\nexport { ${NAMES.join(', ')} };\n`);
@@ -199,4 +199,44 @@ test('a forecast tile on a phone is as tall as its days (auto); a fixed tile sho
   const t = page.sections[0].tiles;
   assert.deepEqual(t.map((x) => [x.kind, x.phoneSpan, !!x.compact]), [['forecast', [2, 'auto'], false], ['forecast', [2, 4], false],
     ['weather', [2, 2], true], ['weather', undefined, false]]);
+});
+
+test('big: forces the weather layout; without it, height decides (2 or more is big)', () => {
+  const h = makeHass({ extra: { 'weather.home': { state: 'partlycloudy', attributes: { temperature: 63, temperature_unit: '°F', humidity: 68 } } } });
+  seed('weather.home', [day({ datetime: new Date().toISOString() })]);
+  const bigOf = (html) => /42cqh|40cqh/.test(html);   // the huge temperature only the big layout has
+  // default: height decides, fractional heights included
+  assert.equal(bigOf(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2] })), true);
+  assert.equal(bigOf(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1.5] })), false);
+  // forced both ways
+  assert.equal(bigOf(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1.5], big: true })), true);
+  assert.equal(bigOf(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2], big: false })), false);
+  // forced big under 1.5 high caps its rows by height, in two steps: at 1.25 the temperature
+  // stays 42cqh (the rows total ~87cqh of the tile, so nothing clips) with 10cqh lines; under
+  // 1.25 it shrinks to 40cqh with 9cqh lines; at 1.5 the usual sizes stand, uncapped
+  const snug = draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1.25], big: true });
+  assert.match(snug, /min\(42cqh, 30cqi\)/);
+  assert.match(snug, /min\(clamp\(13px,6cqi,22px\),10cqh\)/);
+  assert.match(snug, /font-size:min\(clamp\(10\.5px,7cqi,15px\),8cqh\)/);   // the date, capped too
+  assert.match(snug, /padding:4cqh 6% 3\.5cqh/);
+  const tight = draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1], big: true });
+  assert.match(tight, /min\(40cqh, 30cqi\)/);
+  assert.match(tight, /min\(clamp\(13px,6cqi,22px\),9cqh\)/);
+  const usual = draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1.5], big: true });
+  assert.match(usual, /min\(42cqh, 30cqi\)/);
+  assert.doesNotMatch(usual, /10cqh|8cqh\)|4cqh/);   // no height caps at 1.5 and up
+  // a non-boolean big: is ignored (height decides) and noted for admins
+  assert.equal(bigOf(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1.5], big: 'yes' })), false);
+  assert.match(hv.primitiveNotes(h, {}, [{ tiles: [{ type: 'weather', size: '2x1.5', big: 'yes' }] }])[0], /big: "yes" isn't true or false/);
+  assert.deepEqual(hv.primitiveNotes(h, {}, [{ tiles: [{ type: 'weather', size: '2x1.5', big: true }] }]), []);
+  // the YAML key reaches the spec
+  const m = hv.buildModel(h, {});
+  assert.equal(hv.userTile({ type: 'weather', size: '2x1.5', big: true }, h, m).big, true);
+  // on a phone: big: true is never made compact, big: false takes the one line at any height
+  const p = new hv.HomeViewPage();
+  const page = { sections: [{ tiles: [{ kind: 'weather', entity: 'weather.home', size: [2, 1.5], big: true },
+    { kind: 'weather', entity: 'weather.home', size: [2, 2], big: false }] }] };
+  p._config = { page: 'custom' };
+  p._phonePage(h, {}, page);
+  assert.deepEqual(page.sections[0].tiles.map((x) => [!!x.compact, x.phoneSpan]), [[false, undefined], [true, [2, 2]]]);
 });

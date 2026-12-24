@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased
+
+- **Force a weather tile big or small:** a `{ type: weather }` tile picks its layout by height
+  (2 cells or more is the big one), so a fractional `2x1.5` got the small one. `big: true`
+  forces the big layout at any height (it scales into a 1.25-high tile, shrinking a little
+  further under that), `big: false`
+  the small one even when tall; on a phone `big: true` keeps the big layout instead of the
+  one line, and `big: false` takes that line.
+
+- **A weather animation tile, and a weather aura:** `{ type: weather_animation }` is just the
+  sky — no words or numbers: the sun or moon where they are (from `sun.sun`), stars, drifting
+  clouds, rain, snow, hail, fog and lightning for the condition, dimmed on the night face,
+  still with reduced motion or `animation: false`. Its weather entity is found like the
+  forecast tile's (`entity:` names another); 2x2 unless `size:` says otherwise, and a tap opens
+  the weather. And `background: { weather_aura: true }` puts that same sky, blurred under a
+  veil, behind a whole page instead of a photo (`entity:`, `animation:` and `veil:` as you'd
+  expect; guests get it too). Glass style only, off at night and in classic, like the photo aura.
+
+- **One card, the whole page:** `card: { type: …, … }` on a custom page (or
+  `pages_config.<its path>.card`) displays just that Lovelace card — HACS cards included —
+  filling the page edge to edge: no header (unless `header: true`), no sections, no
+  background or wallpaper, no border or tile chrome. The page bar, pills, chips, page dots,
+  swipe and a pop-up's ✕ stay, floating over the card. See `custom_pages/weather-card.yaml`.
+
+- **The board's orange, and fractional tile sizes:** a `bare:` tile now carries the Widgets
+  board's orange accent (the date's weekday, the clock's second hand; its numerals in the
+  foreground colour) instead of the page tint's — a custom page's default tint read cyan.
+  `accent:` on a tile or a page (custom page, or `pages_config.<page>.accent`) names another:
+  `orange`, a colour name or hue 0–360, or a CSS colour; `accent: false` on a bare tile keeps
+  the page's. And a tile's `size:` may be fractional — `2x2.5`, `1.5x1`, `[2, 1.5]`, to the
+  quarter cell (finer rounds, with a note for admins): a grid holding one subdivides ×4, so
+  the other tiles keep their exact cells. `phone_size:` and `customize.<entity>.size` too
+  (a list layout rounds a fractional size up).
+
+- **Your own Widgets page:** `header: false` on a custom page (or `pages_config.<page>.header`)
+  takes away the date / title block — the page bar, pills, chips, people, the ✕ and edit mode
+  stay (edit mode shows the title again). With `bare: true` on tiles (date, clock, forecast and
+  agenda get the Widgets board's look; any other tile or card is simply transparent), a
+  `{ type: slideshow }` tile of your own (its folder follows the Widgets slideshow settings,
+  guests get the guest slideshow or the samples), and the photo-aura `background:`, a custom
+  page can be the Widgets board, arranged your way: see `custom_pages/my-widgets.yaml`.
+
+- **A photo-aura background for your own pages:** `background: { photo_aura: true }` on a custom
+  page (or `pages_config.<page>.background` on a built-in page) puts the Widgets slideshow's
+  current photo, blurred under a veil, behind the whole page. It follows the Widgets slideshow
+  settings unless the page names its own `slideshow:` folder and `slideshow_interval:`, and
+  `image:` gives a fixed picture instead; `veil:` (0–1) sets the veil's strength. Glass style
+  only: off at night, in classic, with `glass.photo_aura: false` and with reduced transparency,
+  and guests get the guest slideshow or the sample photos, never the family's.
+- **Control chips on your own pages:** `chips:` on a custom page (or `pages_config.<page>.chips`)
+  puts Home's round control chips under that page's title, with the same list as `home.chips`
+  (entities, `{ entity, label, confirm, … }`, `'|'` for a gap). `chips: true` gives the page
+  Home's chips. They stay in the guest view, as Home's do; only Home's chips drag in edit mode
+  (their order is saved to `home.chips`).
+
 ## 1.0.3 — 2026-11-29
 
 - **One resource address everywhere, the one the Marketplace uses:** `/local/community/homeview/homeview.js?v=<version>`.

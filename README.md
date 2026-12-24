@@ -29,9 +29,50 @@ no YAML per tile.
 > Status: **1.0 (stable)**. Config keys keep working from one 1.x release to the next; what changes is in the
 > [changelog](CHANGELOG.md). Use at your own risk — see [Disclaimer](#disclaimer).
 
+## This fork: HomeView, more flexible
+
+**This is Michael's fork ([mwkchan/homeview](https://github.com/mwkchan/homeview)) of
+[nexhenry/homeview](https://github.com/nexhenry/homeview)** — the HomeView described below,
+with extra ways to shape your own pages. Upstream builds a very good dashboard for you; this
+fork is for when you want a page to look exactly the way you arranged it: your own background
+behind it, Home's control chips on it, no title block, tiles without their tile chrome, sizes
+between whole cells, or one card filling the whole screen. Everything here is **opt-in and
+backwards compatible** — a dashboard that uses none of it looks and works as upstream's does,
+and every existing config key keeps its meaning.
+
+What the fork adds (all of it in the [changelog](CHANGELOG.md#unreleased), with the full key
+tables in the [configuration reference](docs/configuration.md#all-options) and
+[custom pages](custom_pages/README.md#every-key)):
+
+| Addition | One line of YAML |
+|---|---|
+| A **photo-aura background** for any page: the Widgets slideshow's photo, blurred under a veil, behind the whole page (or a fixed `image:`) | `background: { photo_aura: true }` |
+| **Control chips** on your own pages, as on Home | `chips: true` — Home's chips, or your own list |
+| **No header**: build your own Widgets page from tiles | `header: false` — see [`custom_pages/my-widgets.yaml`](custom_pages/my-widgets.yaml) |
+| **Bare tiles**: date, clock, forecast and agenda in the Widgets board's look (its orange accent included), any other tile or card transparent | `{ type: clock, bare: true }` · `accent: orange` (or a colour / hue, or `false`) |
+| A **slideshow tile** of your own, anywhere | `{ type: slideshow, size: 3x2 }` |
+| **Fractional tile sizes**, to the quarter cell | `{ type: date, size: 2x2.5 }` · `{ type: weather, size: 2x1.25, big: true }` |
+| A **weather tile, forced big or small** (the big layout scales into a 1.25-high tile) | `{ type: weather, big: true }` |
+| **One card, the whole page**: a Lovelace card edge to edge, no header, background or border | `card: { type: custom:cielo-weather-card, entity: weather.home }` — see [`custom_pages/weather-card.yaml`](custom_pages/weather-card.yaml) |
+| A **weather animation tile** — just the sky, no words or numbers — and the same sky blurred behind a page | `{ type: weather_animation, size: 3x2 }` · `background: { weather_aura: true }` |
+
+The page keys (`background:`, `chips:`, `header:`, `accent:`) go on a custom page, or on a
+built-in page as `pages_config.<page>.background` and so on. The aura backgrounds are glass
+style only and rest at night, like the Widgets board's own; guests never see the family's
+photos (the weather sky they do get — it isn't private).
+
+**Credit and intent.** HomeView itself — the dashboard, the look, and everything below this
+section — is [@nexhenry](https://github.com/nexhenry)'s work, and this fork is grateful for
+it. The additions above are being offered back upstream as a pull request; until (and unless)
+they land there, they exist **only in this fork**, so the Marketplace / HACS install below
+gives you upstream HomeView without them. To try the fork, install it from this repository
+instead: add `https://github.com/mwkchan/homeview` as the custom repository (type
+*Dashboard*) where the install steps below name upstream's, or do the manual install with
+this repo's `dist/homeview.js`.
+
 ## Contents
 
-[Pages](#pages) · [A real home, fine-tuned](#a-real-home-fine-tuned) · [What you need](#what-you-need) · [Install](#install) · [Create the dashboard](#create-the-dashboard) · [Options at a glance](#options-at-a-glance) · [Report a problem](#report-a-problem) · [Credits](#credits) · [Disclaimer](#disclaimer) · [Development](#development) · [License](#license) · [Configuration reference](docs/configuration.md)
+[This fork](#this-fork-homeview-more-flexible) · [Pages](#pages) · [A real home, fine-tuned](#a-real-home-fine-tuned) · [What you need](#what-you-need) · [Install](#install) · [Create the dashboard](#create-the-dashboard) · [Options at a glance](#options-at-a-glance) · [Report a problem](#report-a-problem) · [Credits](#credits) · [Disclaimer](#disclaimer) · [Development](#development) · [License](#license) · [Configuration reference](docs/configuration.md)
 
 ## Pages
 

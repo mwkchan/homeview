@@ -2,7 +2,7 @@
 
 HomeView builds most pages by itself. A **custom page** is one you write yourself: a YAML file
 with your own tiles and cards. You can keep it, share it, or use someone else's. This folder
-has a fully annotated starter and four ready-made pages:
+has a fully annotated starter and ready-made pages:
 
 | File | Page | Opened by | What to change |
 |---|---|---|---|
@@ -12,6 +12,8 @@ has a fully annotated starter and four ready-made pages:
 | [`pond.yaml`](pond.yaml) | Pond | **tap its own Pond pill** (`pill:` in the file) | `vars:` (pumps, filter, UV, light, water) |
 | [`admin.yaml`](admin.yaml) | Admin (admins only) | **hold the Home title** | `vars:` (modes, actions, automations) |
 | [`days-off.yaml`](days-off.yaml) | Days off (a popup) | **tap a tile** with `tap: days-off` | `vars:` (calendar, the words that mean a day off) |
+| [`my-widgets.yaml`](my-widgets.yaml) | Widgets (your own) | put `my-widgets` in `pages:` | nothing: `header: false`, a photo-aura `background:` and `bare:` tiles |
+| [`weather-card.yaml`](weather-card.yaml) | Weather (one card) | put `weather-card` in `pages:` | the card and its entity: `card:` fills the whole page |
 | [`dashboard.yaml`](dashboard.yaml) | — | — | the dashboard that loads them, with those holds |
 
 ## One name per page
@@ -112,6 +114,13 @@ color: indigo                # a colour name (orange, green, blue, teal, purple,
 subview: true                # not in the page bar: opened by a hold, with a back arrow
 admin_only: false            # true: only viewers who see every page (admins, or access: all)
 pills: false                 # true: the status pills, as on Home
+# chips: true                # Home's control chips under the title (or your own list, as home.chips)
+# header: false              # no date / title block: build your own Widgets page (my-widgets.yaml)
+# background: { photo_aura: true }   # the slideshow's photo, blurred, behind the whole page
+# background: { weather_aura: true } # or the weather animation's sky, blurred, instead of a photo
+# accent: orange             # the page's accent colour (bare: tiles get the board's orange anyway)
+# card: { type: custom:cielo-weather-card, entity: weather.home }
+#                            # instead of sections: one card filling the whole page (weather-card.yaml)
 pill: { entity: media_player.living_room_tv, name: TV }   # optional: this page's own pill on Home
 hold: another-page           # hold this page's title to open another page (optional)
 columns: 6                   # optional: tiles per row on tablets (5 by default)
@@ -143,13 +152,18 @@ entity. That makes a page easy to share: everything house-specific is at the top
 |---|---|
 | An entity | `light.kitchen` or `{ entity: light.kitchen, name: Island, icon: mdi:x, size: 2x1 }` |
 | A room | `{ type: room, area: kitchen }` |
-| A HomeView widget | `{ type: clock }` · `weather` · `forecast` · `date` · `next_event` · `agenda` · `camera` · `person` · `chart` (a 24-hour graph of `entity`) · `air` · `energy_now` / `energy_flow` (the live power, from your Energy settings) |
+| A HomeView widget | `{ type: clock }` · `weather` · `forecast` · `date` · `next_event` · `agenda` · `camera` · `person` · `chart` (a 24-hour graph of `entity`) · `air` · `energy_now` / `energy_flow` (the live power, from your Energy settings) · `slideshow` (a photo tile of your own) · `weather_animation` (just the sky: sun or moon, clouds, rain, snow, lightning — no words or numbers) |
 | A filtered calendar | `{ type: agenda, calendars: [calendar.school], match: 'no school\|break', all_day: true, days: 300, layout: list }`: only the events whose title matches, one row each with its dates and length (`strip:` removes text from titles; `join_weekends: true` adds the weekend right before or after a day off and joins breaks that then touch, so a Monday off runs Sat–Mon; `long_icon` / `event_icon`). `next_event` takes the same `match` / `all_day` / `days`, plus `title` / `icon` |
 | Any Lovelace card | `{ card: { type: history-graph, entities: [sensor.x] }, size: full x 2 }`. Includes HACS cards and the Energy cards (`energy-usage-graph`, `energy-date-selection` …) |
 | A card with "Show all" | `{ card: { type: energy-devices-graph, max_devices: 10 }, more: { max_devices: null, modes: [bar] }, more_label: 'More ({energy_devices})', less_label: Top 10, legend_more: false }`: a button on the card switches to the `more:` settings (`null` removes one) and back. `{energy_devices}` in a label is how many devices your Energy settings track ("More (41)"). `legend_more: false` hides a chart's own "More (n)" legend chip, so there's one way to see more |
 
-`size` is *columns* x *rows*: `1x1`, `2x1`, `3x2`. `full` is the page's width and `half` is half
-of it, so `full x 3` is the full width and 3 rows tall. Sizes shrink to fit on phones.
+`size` is *columns* x *rows*: `1x1`, `2x1`, `3x2` — fractions to the quarter cell too
+(`2x2.5`, `1.5x1`), so tiles can sit between whole rows. `full` is the page's width and `half`
+is half of it, so `full x 3` is the full width and 3 rows tall. Sizes shrink to fit on phones.
+`bare: true` takes a tile's background and border away (date, clock, forecast and agenda get
+the Widgets board's look, orange accent included; `accent:` on the tile or page changes it),
+and a weather tile takes `big: true` / `big: false` to force its big or small layout — the big
+one scales into a 1.25-high tile (`{ type: weather, size: 2x1.25, big: true }`).
 
 `phone_size` sets a tile's size on phones yourself: 2 columns, rows of 64 px. For example,
 `phone_size: 2x5` gives a graph the full width and 320 px. Without it, HomeView works the size
@@ -380,9 +394,31 @@ the main README (All options).
 | `title` | string | `Page` | 0.2.0 | The big title at the top. |
 | `icon` | icon | `mdi:view-grid-outline` | 0.2.0 | The icon in the page bar. |
 | `color` | color | a blue-grey tint (hue 200) | 0.2.0 | The page's tint: a colour name or a hue 0–360. |
+| `accent` | string, number, boolean | — | next | The page's accent colour instead of its tint's: `orange` (the Widgets board's orange), a colour name or hue 0–360, or a CSS colour. Without it, `bare:` tiles still get the board's orange. |
+| `background` | boolean, object | — | next | An aura background for the page: `true` or `{ photo_aura: true, … }` for the slideshow photo, `{ weather_aura: true }` for the weather sky (the keys below). |
+| `background.photo_aura` | boolean | `false` | next | The Widgets photo aura behind the whole page: the slideshow's current photo, blurred, under a veil. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. |
+| `background.slideshow` | string | — | next | Its own photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder. `false` = no background. Guests always get `guest.slideshow` or the sample photos. |
+| `background.slideshow_interval` | number | — | next | Change photo every this many seconds; without it, the Widgets interval. |
+| `background.image` | string | — | next | A fixed picture instead of a slideshow, e.g. `/local/wallpaper.jpg` (guests still get the guest slideshow). |
+| `background.veil` | number | — | next | How strong the veil over the photo is, 0 to 1; without it, the Widgets board's veil. |
+| `background.weather_aura` | boolean | `false` | next | The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private). |
+| `background.entity` | entity | — | next | With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has. |
+| `background.animation` | boolean | `true` | next | With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun). |
+| `header` | boolean | `true` | next | `false` = no date / title block at the top (build your own Widgets page from `bare:` tiles); the page bar, pills, chips and people stay, and edit mode shows the title again. |
+| `card` | object | — | next | One Lovelace card filling the whole page, edge to edge — no header (unless `header: true`), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`. |
 | `subview` | boolean | `false` | 0.8.8 | Not in the page bar or the swipe order: opened by a hold (or tap) that names it, with a ✕ that goes back. |
 | `admin_only` | boolean | `false` | 0.8.8 | Only for viewers who see every page: admins (unless `access` gives them a list) and logins with `access: all`. |
 | `pills` | boolean | `false` | 0.2.0 | The status pills at the top, as on Home. |
+| `chips` | list, boolean | — | next | Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'\|'` starts a new group), `true` for Home's chips, `false` or nothing for none. |
+| `chips[].entity` | entity | — | next | The entity. |
+| `chips[].name` | string | — | next | Its name (in the confirm sheet). |
+| `chips[].icon_on` | icon | — | next | The icon while on. |
+| `chips[].icon_off` | icon | — | next | The icon while off. |
+| `chips[].color` | color | — | next | A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. |
+| `chips[].confirm` | boolean, string, { text, only, action } | — | next | Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`). |
+| `chips[].off_warn` | boolean | — | next | Amber while off (something that should stay on). |
+| `chips[].tap` | `more-info` | — | next | `more-info`: open the details instead of switching. |
+| `chips[].label` | string | — | next | A short word beside the icon on tablets and in a browser ("Auto lights"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one. |
 | `pill` | boolean, object | — | 0.8.9 | A pill on Home, for everyone who gets the page: tap = this page, hold = the entity's details. `true` = the page's title and icon. |
 | `pill.entity` | entity | — | 0.8.9 | The entity whose state it shows. |
 | `pill.name` | string | the page's title | 0.8.9 | Its name; `''` = the state alone. |
@@ -419,12 +455,12 @@ the main README (All options).
 
 | Key | Tiles | Type | Default | Since | What it does |
 |---|---|---|---|---|---|
-| `entity` | entity, camera, person, chart, fader, weather, forecast | entity | — | 0.2.0 | The entity (a tile that's only an entity can be written as its id). |
-| `type` | any | `entity`, `room`, `clock`, `weather`, `forecast`, `date`, `next_event`, `agenda`, `camera`, `person`, `chart`, `button`, `fader`, `air`, `energy_now`, `energy_flow`, `energy_share` | `entity` | 0.2.0 | The tile's kind. An unknown type is left out with a note for admins. `energy_share`: a share of one statistic in another over the period of the page's energy date bar (a gauge; keys `numerator`, `denominator`, `invert`, `severity`, `caption`). |
+| `entity` | entity, camera, person, chart, fader, weather, forecast, weather_animation | entity | — | 0.2.0 | The entity (a tile that's only an entity can be written as its id). |
+| `type` | any | `entity`, `room`, `clock`, `weather`, `forecast`, `date`, `next_event`, `agenda`, `camera`, `person`, `chart`, `button`, `fader`, `air`, `energy_now`, `energy_flow`, `energy_share`, `slideshow`, `weather_animation` | `entity` | 0.2.0 | The tile's kind. An unknown type is left out with a note for admins. `energy_share`: a share of one statistic in another over the period of the page's energy date bar (a gauge; keys `numerator`, `denominator`, `invert`, `severity`, `caption`). |
 | `card` | card | object | — | 0.2.0 | Any Lovelace card's config, HACS cards included: `{ card: { type: thermostat, entity: climate.hallway } }`. |
 | `area` | room | area | — | 0.2.0 | The room's area id. |
-| `size` | any | size | 1x1 (widgets and cards: their own) | 0.2.0 | `WxH` in grid cells (`2x1`, `4x2` …), or `full` / `half` the page's width with a height (`full x 3`); a height of `auto` fits a card's content. It shrinks on narrow screens. |
-| `phone_size` | any | size | — | 0.8.9 | The size on phones (2 columns, 64 px rows), e.g. `2x5`. |
+| `size` | any | size | 1x1 (widgets and cards: their own) | 0.2.0 | `WxH` in grid cells (`2x1`, `4x2`, `2x2.5` … — fractions to the quarter cell), or `full` / `half` the page's width with a height (`full x 3`); a height of `auto` fits a card's content. It shrinks on narrow screens. |
+| `phone_size` | any | size | — | 0.8.9 | The size on phones (2 columns, 64 px rows), e.g. `2x5`; fractions to the quarter cell. |
 | `name` | entity, camera, button, fader, energy_share | string | — | 0.2.0 | Its name. |
 | `numerator` | energy_share | entity | — | 0.9.2 | The statistic whose share is shown (an energy sensor with long-term statistics: `state_class: total_increasing` or `total`), e.g. the kWh taken from the grid in peak hours. |
 | `denominator` | energy_share | entity | — | 0.9.2 | The statistic it's a share of, e.g. the house's kWh in peak hours. Its total over the period is the 100 %; about 0 shows "—" (a weekend for a weekday window, or before its statistics began). |
@@ -476,6 +512,13 @@ the main README (All options).
 | `format` | entity, entity (pills) | `time`, `date`, `datetime`, `relative`, `until`, `since` | — | 0.9.0 | Show a time (an `input_datetime`, a date / time entity, a timestamp sensor, or the `attribute` that holds one) as `time` "6:30 AM", `date` "Thu, Nov 13", `datetime`, `relative` "in 2 hours", `until` "2 h 5 min" or `since` "3 h 20 min" (the last three redraw every 30 s). |
 | `dim` | button | entity | — | 0.8.13 | A lit button shows as an outline while this entity is off. |
 | `mute` | fader | entity | — | 0.8.13 | An `input_boolean` that mutes it (tap the icon); muted faders are grey with MUTED. |
+| `bare` | any | boolean | `false` | next | `true` = no tile background, the Widgets board's look: date and clock bare (with the board's proportions and its orange accent), forecast and agenda on a clear-glass pane in glass style; any other tile (an entity, a card) simply transparent. |
+| `accent` | any | string, number, boolean | — | next | The tile's accent colour: `orange` (the Widgets board's), a colour name or hue 0–360, or a CSS colour; `false` on a `bare:` tile keeps the page's accent instead of the board's orange. Without it, a `bare:` tile gets the board's orange (or the page's `accent:`). |
+| `slideshow` | slideshow | string, `false` | — | next | Its photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder, else the first folder named Photos under Media, else the sample photos. `false` = no tile. Guests always get `guest.slideshow` or the sample photos. |
+| `slideshow_interval` | slideshow | number | — | next | Change photo every this many seconds; without it, the Widgets interval. |
+| `slideshow_thumbnail` | slideshow | string | — | next | A smaller copy to try first, e.g. `{dir}/.@__thumb/s800{name}` on a QNAP NAS; without it, the Widgets setting. |
+| `animation` | weather_animation | boolean | `true` | next | `false` = a still sky (it still follows the condition and the sun). Reduced motion is always still. |
+| `big` | weather | boolean | height 2 or more | next | The weather tile's layout: `true` = the big one (huge temperature, condition, the weather line) at any height, e.g. on a `2x1.25` (the big layout scales to fit); `false` = the small one-line tile even at height 2 or more. Without it, height decides. On a phone `true` keeps the big layout and `false` takes the phone's one line. |
 | `show_when` | any | entity, condition, list of conditions, boolean | — | 0.9.0 | Show the tile only while this condition holds, live: an entity (while it's on), `{ entity, state / state_not }`, `{ entity, above / below }`, `{ user: [...] }`, `{ admin: true }`, `and:` / `or:` / `not:` (a list = all of them), or Home Assistant's own `condition:` shapes (keys: [A condition](#a-condition-show_when)). Edit mode shows the hidden ones faded. |
 
 ### A condition (show_when)

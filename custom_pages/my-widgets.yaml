@@ -1,0 +1,36 @@
+# my-widgets.yaml — your own Widgets page, as a custom page.
+#
+# The built-in Widgets board is fixed; this page is yours: move the tiles, resize them, add
+# entity tiles and cards, drop what you don't want. Three options make it work:
+#   header: false             no date / title block at the top (edit mode shows it again)
+#   background: { photo_aura: true }   the slideshow's photo, blurred, behind the page
+#   bare: true on a tile      no tile background — the Widgets board's look (and its orange accent;
+#                             accent: on a tile or the page changes it, accent: false keeps the page's)
+# The slideshow tile and the background share the Widgets slideshow, so the photo in the
+# tile is the one blurred behind the page. Guests get the guest slideshow / sample photos,
+# and the agenda hides for them, as on Widgets.
+#
+# Copy it to /config/homeview/custom_pages/my-widgets.yaml, then double-tap a page title →
+# Reload pages. To use it instead of the built-in board, put my-widgets in pages: where
+# widgets was (and take widgets out). Nothing to change in vars: — weather and calendars
+# are found by themselves; name your own on the tiles if you want others.
+
+path: my-widgets
+title: Widgets                    # still its name in the page bar
+icon: mdi:view-dashboard-variant
+header: false
+background: { photo_aura: true }
+columns: 6
+
+sections:
+  - tiles:
+      - { type: date, bare: true, size: 2x2.5 }
+      - { type: clock, bare: true, size: 2x2.5 }
+      - { type: forecast, bare: true, size: 2x2.5 }
+      - { type: slideshow, size: 3x2 }
+      # or the sky instead of the photo: - { type: weather_animation, size: 3x2 }
+      # (and background: { weather_aura: true } blurs that sky behind the page)
+      - { type: agenda, bare: true, days: 14, max: 5, size: 3x2 }
+      # your own, for example:
+      # - { entity: lock.front_door, bare: true }
+      # - { card: { type: markdown, content: "Hello" }, bare: true, size: 2x1 }

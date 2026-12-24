@@ -13,6 +13,13 @@ subview: true                     # true = not in the page bar or the swipe orde
                                   #        (or tap) that names it, with a back arrow; false = a page in the bar
 admin_only: false                 # true = only viewers who see every page (admins, or access: all)
 pills: false                      # true = the status pills (alarm, energy, lights …) at the top, as on Home
+# chips: true                     # Home's control chips under the title (or your own list, as home.chips)
+# header: false                   # no date / title block (build your own Widgets page: my-widgets.yaml)
+# background: { photo_aura: true }    # the slideshow's photo, blurred, behind the whole page
+# background: { weather_aura: true }  # or the weather animation's sky, blurred, instead
+# accent: orange                  # the page's accent colour (bare: tiles get the board's orange anyway)
+# card: { type: custom:cielo-weather-card, entity: weather.home }
+#                                 # instead of sections: one card filling the whole page (weather-card.yaml)
 # pill: { entity: $outdoor_temp, name: Sample, icon: mdi:star }   # a pill on Home that opens this page
 #                                   (tap = this page, hold = the entity's details; pill: true = title + icon)
 # hold: another-page              # hold this page's title to open another page
@@ -40,8 +47,12 @@ sections:
   - title: HomeView tiles
     color: blue                   # a section can have its own colour
     tiles:
-      - { type: clock }
-      - { type: weather, size: 2x2 }                    # your weather entity is found by itself
+      - { type: clock, bare: true, size: 2x2.5 }        # bare: no tile chrome, the board's look;
+                                                        # sizes may be fractional (quarter cells)
+      - { type: weather, size: 2x1.25, big: true }      # your weather entity is found by itself;
+                                                        # big: forces the big layout at any height
+      - { type: slideshow, size: 3x2 }                  # a photo tile of your own
+      - { type: weather_animation, size: 3x2 }          # just the sky, no words or numbers
       - { type: next_event, size: 2x1 }
       - { type: room, area: living_room }               # a room tile: tap = its light, hold = the room page
       - { type: chart, entity: $outdoor_temp, size: 2x1 }               # a small 24-hour graph

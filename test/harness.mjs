@@ -8,19 +8,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // ---- browser stubs: enough for the module to load and for tiles / pages to draw into strings ----
 class ClassList {
-  constructor() { this.s = new Set(); }
+  constructor(owner) { this.s = new Set(); this.owner = owner; }
   add(...c) { c.forEach((x) => this.s.add(x)); }
   remove(...c) { c.forEach((x) => this.s.delete(x)); }
-  contains(c) { return this.s.has(c); }
+  contains(c) { return this.s.has(c) || (this.owner?._className || '').split(/\s+/).includes(c); }
   toggle(c, on) { const want = on === undefined ? !this.s.has(c) : !!on; if (want) this.s.add(c); else this.s.delete(c); return want; }
 }
 export class El {
   constructor(tag = 'div') {
-    this.localName = tag; this.style = { setProperty() {}, removeProperty() {} }; this.dataset = {}; this.children = [];
-    this.attrs = {}; this.classList = new ClassList(); this.innerHTML = ''; this.textContent = ''; this.isConnected = false;
+    this.localName = tag; this.style = { _props: {}, setProperty(k, v) { this._props[k] = v; }, removeProperty(k) { delete this._props[k]; } }; this.dataset = {}; this.children = []; this.parentElement = null;
+    this.attrs = {}; this.classList = new ClassList(this); this._className = ''; this.innerHTML = ''; this.textContent = ''; this.isConnected = false;
+    Object.defineProperty(this, 'className', { get() { return this._className; },
+      set(v) { this._className = String(v); this.classList.s = new Set(this._className.split(/\s+/).filter(Boolean)); } });
   }
   attachShadow() { this.shadowRoot = new El('#shadow'); this.shadowRoot.host = this; return this.shadowRoot; }
-  appendChild(c) { this.children.push(c); return c; }
+  appendChild(c) { c.parentElement = this; this.children.push(c); return c; }
   replaceChildren(...c) { this.children = c; }
   remove() {}
   addEventListener(t, f) { (this._l = this._l || {})[t] = [...(this._l[t] || []), f]; }
@@ -72,17 +74,17 @@ function installStubs() {
 
 // every top-level name the tests use; the loader appends `export { … }` to a copy of the file
 const EXPORTS = ['HV_VERSION', 'buildModel', 'R', 'PILLS', 'PAGES', 'userTile', 'userSections', 'oddTiles', 'customPages', 'expandVars',
-  'missingEntities', 'pageAlerts', 'applyEdits', 'diffOptions', 'loadEdits', 'saveStrategy', 'settingsDraft', 'newerVer', 'parseSize',
+  'missingEntities', 'pageAlerts', 'primitiveNotes', 'applyEdits', 'diffOptions', 'loadEdits', 'saveStrategy', 'settingsDraft', 'newerVer', 'parseSize',
   'cached', 'energyPower', 'joinWeekends', 'stateText', 'comfortOf', 'palette', 'TEXT_TONES', 'ROOM_HUES', 'COLOR_HUES', 'chipsAuto',
-  'chipLook', 'phoneFavorites', 'isOffline', 'USER_TILE_TYPES', 'HomeViewTile', 'HomeViewPage', 'HomeViewStrategy', 'desktopTablet',
+  'chipLook', 'chipList', 'pageChips', 'phoneFavorites', 'isOffline', 'USER_TILE_TYPES', 'HomeViewTile', 'HomeViewPage', 'HomeViewStrategy', 'desktopTablet',
   'layoutHeight', 'hvConfirm', 'pairLoad', 'gridState', 'outageOpts', 'readLabels', 'findLabel', 'hasLabel', 'isNight', 'isDark', 'startPage',
   'nightPalette', 'TOGGLES', 'HV_TONES', 'swipeStep', 'ownsSideways', 'cardHass', 'HA_VARS', 'haTokens', 'haPrimary', 'navigate', 'PAGE_CSS',
   'fmt', 'fmtKw', 'calendarDays', 'calendarSheetHtml', 'calendarColors', 'openCalendar', 'filterEvents', 'getEvents', 'flowCardConfig',
   'flowOutage', 'mergeOpts', 'fullscreenCapable', 'isFullscreen', 'personLocated', 'locationStaleMinutes', 'personBattery',
   'cleanName', 'nameFor', 'plusWord', 'confirmName', 'nameParts', 'lightOrder', 'liveLightOrder', 'sheetCloser', 'pressGuard', 'SHEET_QUIET_MS',
   'shareCollection', 'sharePeriod', 'shareValue', 'severityTone', 'shareDecimals', 'domainOf', 'slideState', 'SLIDE_RESCAN_MS',
-  'SLIDE_SETTLE_MS', 'loadSourceOptions', 'resolveFrom', 'fontSrc', 'fontStack', 'FONT_PRESETS', 'glassPalette', 'glassWall', 'capL', 'relLum',
-  'hslRgb', 'lookOf', 'lookKey', 'photoAura', 'TILE_CSS', 'REDUCE_KEY', 'screenReduced', 'setScreenReduced', 'styleOf', 'screenLook',
+  'SLIDE_SETTLE_MS', 'loadSourceOptions', 'resolveFrom', 'fontSrc', 'fontStack', 'FONT_PRESETS', 'glassPalette', 'glassWall', 'pageBackground', 'backgroundNotes', 'slideshowFolder', 'slideshowTile', 'BACKGROUND_KEYS', 'capL', 'relLum',
+  'hslRgb', 'lookOf', 'lookKey', 'photoAura', 'accentVars', 'accentNotes', 'sizeCell', 'sizeRounded', 'TILE_CSS', 'REDUCE_KEY', 'screenReduced', 'setScreenReduced', 'styleOf', 'screenLook', 'pageCard', 'cardPageNotes', 'weatherScene', 'drawWeather', 'weatherEntity', 'WX_SCENES',
   'setScreenLook', 'SCREEN_LOOK_KEY', 'hvScreensaver', 'OFFER_KEY', 'OFFER_TYPE', 'OFFER_TITLE', 'OFFER_TEXT', 'OFFER_DOCS', 'offerIsDev',
   'offerAnswer', 'offerDashExists', 'offerDecide', 'offerPath', 'offerCreate', 'offerDismiss', 'offerScreenOk', 'offerHtml', 'offerCss',
   'hvOfferSeen', 'cssColor', 'safeUrl', 'toneColor', 'activeColor', 'avatarUrl', 'offerOpen', 'hueOf', 'KIND_TONES'];
