@@ -139,5 +139,12 @@ test('card page: the card gets a card tile\'s surface and theme variables, in ei
     assert.equal(full.el.style._props['--ha-card-background'], 'var(--hv-tile)');
     assert.match(hv.HA_VARS, /--card-background-color:var\(--hv-tile\)/);
     assert.equal(tiled.el.style._props['--ha-card-background'], 'transparent', 'a section card tile still shows the tile glass');
+    // pane: true — the board's clear-glass pane behind the card (a bare agenda's shade),
+    // not the lighter tile glass, and not bare's transparency
+    const pane = await render({ kind: 'card', card: CARD, pane: true, size: [2, 2] }, dark);
+    assert.match(pane.box.style.cssText, /background-color:var\(--g-pane, transparent\)/, 'pane card: the pane shade');
+    assert.match(pane.box.style.cssText, /background-image:var\(--g-pane-sheen, none\)/);
+    assert.match(pane.box.style.cssText, /box-shadow:var\(--g-pane-rim, none\)/);
+    assert.doesNotMatch(pane.box.style.cssText, /--g-tile/, 'not the tile glass');
   }
 });

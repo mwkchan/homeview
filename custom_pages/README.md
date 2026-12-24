@@ -164,6 +164,8 @@ entity. That makes a page easy to share: everything house-specific is at the top
 is half of it, so `full x 3` is the full width and 3 rows tall. Sizes shrink to fit on phones.
 `bare: true` takes a tile's background and border away (date, clock, forecast and agenda get
 the Widgets board's look, orange accent included; `accent:` on the tile or page changes it),
+`pane: true` puts any tile on the board's clear-glass pane (the bare forecast/agenda shade, so
+a card or weather tile beside one matches),
 and a weather tile takes `big: true` / `big: false` to force its big or small layout — the big
 one scales into a 1.25-high tile (`{ type: weather, size: 2x1.25, big: true }`) — and
 `date_time: false` to drop that layout's time and date row.
@@ -519,6 +521,7 @@ the main README (All options).
 | `dim` | button | entity | — | 0.8.13 | A lit button shows as an outline while this entity is off. |
 | `mute` | fader | entity | — | 0.8.13 | An `input_boolean` that mutes it (tap the icon); muted faders are grey with MUTED. |
 | `bare` | any | boolean | `false` | next | `true` = no tile background, the Widgets board's look: date and clock bare (with the board's proportions and its orange accent), forecast and agenda on a clear-glass pane in glass style; any other tile (an entity, a card) simply transparent. |
+| `pane` | any | boolean | `false` | next | `true` = the tile sits on the Widgets board's clear-glass pane (the shade a `bare:` forecast or agenda gets in glass style), whatever kind of tile it is — a card or a weather tile beside a bare agenda, so the row matches. In classic style there is no pane, so the tile is transparent there, as a bare agenda is. |
 | `accent` | any | string, number, boolean | — | next | The tile's accent colour: `orange` (the Widgets board's), a colour name or hue 0–360, or a CSS colour; `false` on a `bare:` tile keeps the page's accent instead of the board's orange. Without it, a `bare:` tile gets the board's orange (or the page's `accent:`). |
 | `slideshow` | slideshow | string, `false` | — | next | Its photo folder (`media-source://…` or `samples`); without it, the Widgets slideshow's folder, else the first folder named Photos under Media, else the sample photos. `false` = no tile. Guests always get `guest.slideshow` or the sample photos. |
 | `slideshow_interval` | slideshow | number | — | next | Change photo every this many seconds; without it, the Widgets interval. |

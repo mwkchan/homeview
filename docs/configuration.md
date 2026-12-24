@@ -326,7 +326,9 @@ the page's width with a height (`full x 3`); it shrinks on narrow screens. `phon
 sets the size on phones (2 columns, rows of 64 px) for a card that would otherwise be too tall
 or too short there. `tap: more-info` makes a tap open the details instead of toggling.
 `bare: true` takes a tile's chrome away (date, clock, forecast and agenda get the Widgets
-board's look and its orange accent; `accent:` on the tile or the page names another), and on a
+board's look and its orange accent; `accent:` on the tile or the page names another), `pane: true`
+puts any tile on the board's clear-glass pane (the shade a bare forecast/agenda sits on, so a
+card or weather tile beside one matches), and on a
 weather tile `big: true` / `big: false` forces the big or the small layout instead of letting
 the height decide (the big one scales into a 1.25-high tile: `{ type: weather, size: 2x1.25,
 big: true }`), and `date_time: false` takes the big layout's time and date row away.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`pane: true` on a tile:** the Widgets board's clear-glass pane — the shade a `bare:`
+  forecast or agenda sits on — for any tile, so a card or a weather tile beside a bare
+  agenda matches it instead of sitting on the lighter tile glass. In classic style there
+  is no pane, so the tile is transparent there, as a bare agenda is.
+
 - **A chip can open a page:** a control chip's `tap:` / `hold:` now say what that press does,
   as on a tile or a pill — `more-info`, `toggle`, `none`, or a page path (`tap: heating`; a
   leading `/` is another dashboard). So the alarm chip can open a Security page instead of

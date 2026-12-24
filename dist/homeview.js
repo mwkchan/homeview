@@ -5364,7 +5364,7 @@ class HomeViewTile extends HTMLElement {
     const pool = iconPool(this._wrap);
     this._wrap.innerHTML = html + this._editHtml();
     const card = this._wrap.firstElementChild;
-    if (card && this._spec.bare) card.classList.add('bare');
+    if (card && (this._spec.bare || this._spec.pane)) card.classList.add('bare');
     if (card && this._spec.row && card.classList.contains('flex')) card.classList.add('row-t');
     fillIcons(this._wrap, this._hass, pool);
     if (r.update) { try { r.update(this._hass, this._spec, this); } catch (e) { this._fail(e); return; } }
@@ -5467,7 +5467,8 @@ class HomeViewTile extends HTMLElement {
         ? 'height:100%;overflow:hidden;border-radius:0;display:flex;flex-direction:column;box-shadow:none;'
           + 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none)'
         : 'height:100%;overflow:auto;border-radius:var(--hv-radius,22px);display:flex;flex-direction:column;justify-content:safe center;'
-        + (this._spec.bare ? 'background:transparent;box-shadow:none'   // bare: true — the card on the page itself
+        + (this._spec.pane ? 'background-color:var(--g-pane, transparent);background-image:var(--g-pane-sheen, none);box-shadow:var(--g-pane-rim, none)'   // pane: true — the board's clear-glass pane, as a bare agenda sits on
+          : this._spec.bare ? 'background:transparent;box-shadow:none'   // bare: true — the card on the page itself
           : 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none);box-shadow:var(--g-rim, 0 0 0 transparent), var(--g-lift, 0 0 0 transparent)');
       if (this._spec.fullCard) {
         el.style.display = 'block'; el.style.flex = '1 1 auto'; el.style.minHeight = '0';
@@ -6094,6 +6095,8 @@ const TYPE_SIZES = { clock: [1, 1], weather: [2, 2], forecast: [2, 2], agenda: [
  *   { type: clock | weather | forecast | date | next_event | agenda | camera | person | slideshow, entity?, size? }
  *   bare: true on any tile: no tile background (the Widgets board's look for date / clock /
  *   forecast / agenda; a plain transparent tile for the rest)
+ *   pane: true on any tile: the board's clear-glass pane for its background (the shade a
+ *   bare forecast / agenda sits on), so a card or a weather tile can match them
  *   { type: room, area: kitchen }
  *   { card: { type: history-graph, entities: [...] }, size: 4x2 }   any Lovelace card
  */
@@ -6112,14 +6115,14 @@ function userTileBase(def, h, m) {
   // one), e.g. { max_devices: null }; more_label / less_label for the button's words
   // legend_more: false — hide a chart card's own "More (n)" legend chip (HA's), e.g. when more: gives
   // a better "show all"; the legend keeps the names that fit
-  if (def.card) return { kind: 'card', card: def.card, size: size || [2, 2], bare: !!def.bare, accent: def.accent, more: def.more, more_label: def.more_label, less_label: def.less_label, legend_more: def.legend_more };
+  if (def.card) return { kind: 'card', card: def.card, size: size || [2, 2], bare: !!def.bare, pane: !!def.pane, accent: def.accent, more: def.more, more_label: def.more_label, less_label: def.less_label, legend_more: def.legend_more };
   const t = def.type;
   if (t === 'room') {
     const r = m.areaById[def.area];
-    return r ? { ...roomTile(r), size: size || [1, 1], bare: !!def.bare, accent: def.accent } : null;
+    return r ? { ...roomTile(r), size: size || [1, 1], bare: !!def.bare, pane: !!def.pane, accent: def.accent } : null;
   }
   if (t && t !== 'entity' && USER_TILE_TYPES.includes(t)) {
-    const spec = { ...def, kind: t, size: size || TYPE_SIZES[t] || [1, 1] };
+    const spec = { ...def, kind: t, size: size || TYPE_SIZES[t] || [1, 1], pane: !!def.pane };
     delete spec.type;
     if (t === 'next_event' || t === 'agenda') spec.calendars = asList(def.calendars || m.calendars);
     if (t === 'weather' || t === 'forecast' || t === 'weather_animation') spec.entity = def.entity || m.weather;
@@ -6131,7 +6134,7 @@ function userTileBase(def, h, m) {
   if (def.entity) {
     const room = m.areaById[entityArea(h, def.entity)];
     return entTile(def.entity, { name: def.name, icon: def.icon, icon_on: def.icon_on, icon_off: def.icon_off, color_on: def.color_on, color_off: def.color_off, tap: def.tap, hold: def.hold, size: size || [1, 1], showRoom: def.show_room !== false, areaName: room?.name, user: true,
-      power: def.power, color: def.color, confirm: def.confirm, name_off: def.name_off, unit: def.unit, bare: !!def.bare,
+      power: def.power, color: def.color, confirm: def.confirm, name_off: def.name_off, unit: def.unit, bare: !!def.bare, pane: !!def.pane,
       format: def.format, attribute: def.attribute, accent: def.accent, tick: liveTime(def) ? 30e3 : undefined });
   }
   return null;
@@ -8534,8 +8537,9 @@ class HomeViewPage extends HTMLElement {
     if (czc !== undefined && spec.confirm === undefined) spec = { ...spec, confirm: czc };
     const t = document.createElement('homeview-tile');
     // bare: true off the Widgets board keeps the board's glass: forecast / agenda on a clear-glass
-    // pane, date / clock with the soft shadow (the board marks its areas a-weather / a-next / …)
-    if (spec.bare && ['forecast', 'agenda'].includes(spec.kind)) t.classList.add('hv-pane');
+    // pane, date / clock with the soft shadow (the board marks its areas a-weather / a-next / …).
+    // pane: true asks for that pane on any tile (a card, a weather tile beside a bare agenda)
+    if (spec.pane || (spec.bare && ['forecast', 'agenda'].includes(spec.kind))) t.classList.add('hv-pane');
     if (spec.bare && ['date', 'clock'].includes(spec.kind)) t.classList.add('hv-bigshadow');
     t._hvDark = !!this._dark;   // embedded HA cards render in the page's mode (cardHass)
     if (spec.hiddenEnt || spec.hiddenRoom) t.title = spec.hiddenEnt === 'pattern' ? 'Hidden by a pattern in exclude_entities' : 'Hidden — tap the eye to show it again';

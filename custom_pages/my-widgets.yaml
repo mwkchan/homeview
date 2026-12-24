@@ -34,4 +34,4 @@ sections:
       - { type: agenda, bare: true, days: 14, max: 5, size: 3x2 }
       # your own, for example:
       # - { entity: lock.front_door, bare: true }
-      # - { card: { type: markdown, content: "Hello" }, bare: true, size: 2x1 }
+      # - { card: { type: markdown, content: "Hello" }, pane: true, size: 2x1 }   # pane: the bare agenda's glass shade

@@ -57,6 +57,28 @@ test('bare: true reaches date / clock / forecast / agenda, entity and card tiles
   assert.deepEqual(hv.oddTiles([{ tiles: [{ type: 'slideshow' }] }], m), [], 'slideshow is a tile type now');
 });
 
+test('pane: true reaches weather, card and entity tiles, and marks the tile hv-pane', () => {
+  // the shade a bare agenda sits on (the board's clear-glass pane), for a tile beside one:
+  // a weather tile and a card on the normal tile glass read lighter than the agenda
+  assert.equal(hv.userTile({ type: 'weather', pane: true }, h, m).pane, true);
+  assert.equal(hv.userTile({ card: { type: 'markdown', content: 'x' }, pane: true }, h, m).pane, true);
+  assert.equal(hv.userTile({ entity: 'lock.front_door', pane: true }, h, m).pane, true);
+  assert.equal(hv.userTile({ type: 'weather' }, h, m).pane, false, 'off unless written');
+  const p = page({ page: 'custom', custom: 0, path: 'my-widgets', order: ['my-widgets'],
+    options: { custom_pages: [{ path: 'my-widgets', title: 'Widgets', header: false,
+      sections: [{ tiles: [
+        { type: 'agenda', bare: true, size: '2x2' },
+        { type: 'weather', pane: true, size: '2x2' },
+        { card: { type: 'markdown', content: 'x' }, pane: true, size: '2x2' },
+        { type: 'weather', size: '2x2' },
+      ] }] }] } });
+  const byKind = (k, pane) => p._tiles.find((t) => t.spec.kind === k && !!t.spec.pane === pane);
+  assert.ok(byKind('agenda', false).classList.contains('hv-pane'), 'bare agenda: pane, as before');
+  assert.ok(byKind('weather', true).classList.contains('hv-pane'), 'pane weather: the same pane');
+  assert.ok(byKind('card', true).classList.contains('hv-pane'), 'pane card: the same pane');
+  assert.ok(!byKind('weather', false).classList.contains('hv-pane'), 'plain weather: tile glass, unchanged');
+});
+
 test('slideshowTile: folder resolution follows Widgets; guests never get a named folder', () => {
   const spec = { kind: 'slideshow' };
   assert.equal(hv.slideshowTile(h, { widgets: { slideshow: 'samples', slideshow_interval: 30 } }, spec, false).folder, 'samples');

@@ -49,7 +49,7 @@ tables in the [configuration reference](docs/configuration.md#all-options) and
 | A **photo-aura background** for any page: the Widgets slideshow's photo, blurred under a veil, behind the whole page (or a fixed `image:`) | `background: { photo_aura: true }` |
 | **Control chips** on your own pages, as on Home — and a chip can open a page, or be a page shortcut with no entity at all | `chips: true` — Home's chips, or your own list · `{ entity: lock.front_door, tap: security }` · `{ icon: mdi:radiator, label: Heating, tap: heating }` |
 | **No header, or half of one**: build your own Widgets page from tiles, or keep just the title (or just the date) | `header: false` (or `none`) · `header: title` · `header: date` — see [`custom_pages/my-widgets.yaml`](custom_pages/my-widgets.yaml) |
-| **Bare tiles**: date, clock, forecast and agenda in the Widgets board's look (its orange accent included), any other tile or card transparent | `{ type: clock, bare: true }` · `accent: orange` (or a colour / hue, or `false`) |
+| **Bare tiles**: date, clock, forecast and agenda in the Widgets board's look (its orange accent included), any other tile or card transparent; `pane: true` puts any tile on the board's clear-glass pane (the bare forecast/agenda shade) | `{ type: clock, bare: true }` · `{ card: {…}, pane: true }` · `accent: orange` (or a colour / hue, or `false`) |
 | A **slideshow tile** of your own, anywhere | `{ type: slideshow, size: 3x2 }` |
 | **Fractional tile sizes**, to the quarter cell | `{ type: date, size: 2x2.5 }` · `{ type: weather, size: 2x1.25, big: true }` |
 | A **weather tile, forced big or small** (the big layout scales into a 1.25-high tile; `date_time: false` hides its time/date row) | `{ type: weather, big: true }` |
