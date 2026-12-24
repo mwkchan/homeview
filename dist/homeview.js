@@ -5412,9 +5412,12 @@ class HomeViewTile extends HTMLElement {
       box.className = 'hacard';
       // the card's box: the tile's surface (glass: the material with its rim; classic: the tile colour)
       // fullCard (card: on the page): edge to edge — square corners, no scrolling box, the card
-      // stretched to the page; its own background is the page's
+      // stretched to the page, on the same surface a card tile gets (the card's own background is
+      // transparent above): a translucent part of the card — cielo's forecast deck — then reads in
+      // HomeView's mode, where a transparent box over a transparent page showed HA's dashboard
       box.style.cssText = this._spec.fullCard
-        ? 'height:100%;overflow:hidden;border-radius:0;display:flex;flex-direction:column;background:transparent;box-shadow:none'
+        ? 'height:100%;overflow:hidden;border-radius:0;display:flex;flex-direction:column;box-shadow:none;'
+          + 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none)'
         : 'height:100%;overflow:auto;border-radius:var(--hv-radius,22px);display:flex;flex-direction:column;justify-content:safe center;'
         + (this._spec.bare ? 'background:transparent;box-shadow:none'   // bare: true — the card on the page itself
           : 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none);box-shadow:var(--g-rim, 0 0 0 transparent), var(--g-lift, 0 0 0 transparent)');
@@ -6985,9 +6988,10 @@ const PAGES = {
 const PAGE_CSS = `
 :host { display:block; }
 * { box-sizing:border-box; }
-/* Home Assistant's theme variables in HomeView's mode (cards, the settings form) */
-.page { ${HA_VARS}; ${haTokens(false)}; }
-.page.hv-dark { ${haTokens(true)}; }
+/* Home Assistant's theme variables in HomeView's mode (cards, the settings form); color-scheme
+   too, so a card's light-dark() colours and native controls follow HomeView, not HA's theme */
+.page { ${HA_VARS}; ${haTokens(false)}; color-scheme:light; }
+.page.hv-dark { ${haTokens(true)}; color-scheme:dark; }
 .page { overflow-x:hidden; min-height:calc(100vh - var(--header-height, 56px)); background:var(--hv-bg); color:var(--hv-fg); font-family:${FONT};
   padding:var(--hv-pad) var(--hv-pad) calc(var(--hv-pad) * 2); -webkit-font-smoothing:antialiased; }
 /* the night face: photos and camera stills dimmed */
@@ -7122,8 +7126,12 @@ const PAGE_CSS = `
 .head:empty { display:none; }   /* header: false / none with nothing else in it: no empty gap */
 .page.boardpage .head:not(:empty) { margin:0; padding:10px clamp(14px, 2.2vw, 28px); }
 /* card: — one Lovelace card edge to edge: no padding, no wallpaper behind it, no header block;
-   the page bar, pills, chips and edit bar float over the card (their taps still land) */
-.page.cardpage { padding:0; background:transparent; }
+   the page bar, pills, chips and edit bar float over the card (their taps still land). The page
+   keeps its own background (glass: instead of the wallpaper): a card with translucent parts —
+   cielo's forecast deck — shows HomeView's mode behind it, not HA's dashboard, whose theme may
+   be the other way round */
+.page.cardpage { padding:0; background:var(--hv-bg); }
+.page.cardpage.glass { background:var(--hv-bg); }
 .page.cardpage.glass::before { display:none; }
 .page.cardpage.has-dots { padding-bottom:0; }
 .fscard { position:absolute; inset:0; overflow:hidden; }

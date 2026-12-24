@@ -2,7 +2,7 @@
 // the admin notes, the CSS, and a rendered page (no header block, no sections, no background).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadHomeView, makeHass } from './harness.mjs';
+import { loadHomeView, makeHass, El } from './harness.mjs';
 
 globalThis.CSS = { supports: (p) => /backdrop-filter/.test(p) };
 const hv = await loadHomeView();
@@ -30,8 +30,15 @@ test('card page: the admin notes', () => {
 });
 
 test('card page: edge to edge, no wallpaper, controls floating over', () => {
-  assert.match(hv.PAGE_CSS, /\.page\.cardpage \{ padding:0; background:transparent; \}/);
+  // the page keeps its own background behind the card (glass too, instead of the wallpaper):
+  // a translucent part of the card shows HomeView's mode, not HA's dashboard behind a
+  // transparent page — cielo's forecast deck read dark on a bright page that way
+  assert.match(hv.PAGE_CSS, /\.page\.cardpage \{ padding:0; background:var\(--hv-bg\); \}/);
+  assert.match(hv.PAGE_CSS, /\.page\.cardpage\.glass \{ background:var\(--hv-bg\); \}/);
   assert.match(hv.PAGE_CSS, /\.page\.cardpage\.glass::before \{ display:none; \}/);
+  // color-scheme follows HomeView's mode, for a card's light-dark() colours
+  assert.match(hv.PAGE_CSS, /\.page \{[^}]*color-scheme:light; \}/);
+  assert.match(hv.PAGE_CSS, /\.page\.hv-dark \{[^}]*color-scheme:dark; \}/);
   assert.match(hv.PAGE_CSS, /\.fscard \{ position:absolute; inset:0; overflow:hidden; \}/);
   assert.match(hv.PAGE_CSS, /\.page\.cardpage \.head \{ position:absolute;[^}]*pointer-events:none; \}/);
   assert.match(hv.PAGE_CSS, /\.page\.cardpage\.has-dots \{ padding-bottom:0; \}/);
@@ -92,4 +99,37 @@ test('card page: header: title / date bring that line back over the card; none a
   assert.doesNotMatch(date._head.innerHTML, /class="tt"/, 'no title');
   assert.equal(mk('none')._page.noHead, true, 'none: as absent');
   assert.equal(mk('banana')._page.noHead, true, 'a wrong value: the card page default (none), with a note');
+});
+
+test('card page: the card gets a card tile\'s surface and theme variables, in either mode', async () => {
+  // cielo's forecast deck is translucent over the card's background: on a transparent box over
+  // a transparent page it showed HA's (dark) dashboard on a bright HomeView page. The full-screen
+  // card's box is the tile surface now, its variables the tile's, and hass.themes.darkMode is
+  // HomeView's mode (cardHass) — the same treatment as a card in a section.
+  const made = [];
+  globalThis.loadCardHelpers = async () => ({ createCardElement: () => { const el = new El('cielo-weather-card'); made.push(el); return el; } });
+  const render = async (spec, dark) => {
+    const tile = new hv.HomeViewTile();
+    tile._spec = spec; tile._hass = h; tile._hvDark = dark;
+    tile._renderCard();
+    await new Promise((r) => setTimeout(r, 0));
+    clearTimeout(tile._pulseT);
+    return { tile, box: tile._cardBox, el: made.at(-1) };
+  };
+  for (const dark of [false, true]) {
+    const full = await render({ kind: 'card', card: CARD, bare: true, fullCard: true, size: [1, 1] }, dark);
+    const tiled = await render({ kind: 'card', card: CARD, size: [2, 2] }, dark);
+    for (const { box, el } of [full, tiled]) {
+      assert.equal(box.className, 'hacard', 'HA_VARS from the tile tint, both ways');
+      assert.match(box.style.cssText, /background-color:var\(--g-tile, var\(--hv-tile\)\)/, 'the tile surface behind the card');
+      assert.match(box.style.cssText, /background-image:var\(--g-sheen, none\)/);
+      assert.equal(el.style._props['--ha-card-background'], 'transparent');
+      assert.equal(el.style._props['--primary-text-color'], 'var(--hv-fg)');
+      assert.equal(el.style._props['--secondary-text-color'], 'var(--hv-fg2)');
+      assert.equal(el.hass.themes.darkMode, dark, 'the card is told HomeView\'s mode');
+    }
+    assert.match(full.box.style.cssText, /border-radius:0/, 'still edge to edge, no chrome');
+    assert.doesNotMatch(full.box.style.cssText, /background:transparent/, 'never a transparent box');
+    assert.equal(full.el.style._props['--ha-card-border-radius'], '0');
+  }
 });
