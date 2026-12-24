@@ -28,9 +28,12 @@
   filling the page edge to edge: no header (unless `header: true`), no sections, no
   background or wallpaper, no border or tile chrome. The page bar, pills, chips, page dots,
   swipe and a pop-up's ✕ stay, floating over the card. See `custom_pages/weather-card.yaml`.
-  The card sits on the same surface, with the same theme variables, as a card tile, so a
-  translucent part of it (cielo's forecast deck) reads in HomeView's mode rather than showing
-  Home Assistant's dashboard behind it; `color-scheme` follows HomeView's mode too.
+  The card sits on the tile surface, with a card tile's theme variables — except
+  `--ha-card-background`, which is that surface colour rather than a tile's transparent, as
+  Home Assistant gives it: a part of the card built translucent on it (cielo's forecast deck,
+  86% of it) then reads as the near-opaque light deck it is meant to be on a bright page
+  (dark in dark mode), instead of see-through to the card's own sky. `color-scheme` follows
+  HomeView's mode too.
 
 - **The board's orange, and fractional tile sizes:** a `bare:` tile now carries the Widgets
   board's orange accent (the date's weekday, the clock's second hand; its numerals in the

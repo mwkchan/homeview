@@ -5412,9 +5412,9 @@ class HomeViewTile extends HTMLElement {
       box.className = 'hacard';
       // the card's box: the tile's surface (glass: the material with its rim; classic: the tile colour)
       // fullCard (card: on the page): edge to edge — square corners, no scrolling box, the card
-      // stretched to the page, on the same surface a card tile gets (the card's own background is
-      // transparent above): a translucent part of the card — cielo's forecast deck — then reads in
-      // HomeView's mode, where a transparent box over a transparent page showed HA's dashboard
+      // stretched to the page, on the same surface a card tile gets: a translucent part of the
+      // card then reads in HomeView's mode, where a transparent box over a transparent page
+      // showed HA's dashboard. (Its --ha-card-background is a real surface too, below.)
       box.style.cssText = this._spec.fullCard
         ? 'height:100%;overflow:hidden;border-radius:0;display:flex;flex-direction:column;box-shadow:none;'
           + 'background-color:var(--g-tile, var(--hv-tile));background-image:var(--g-sheen, none)'
@@ -5426,7 +5426,16 @@ class HomeViewTile extends HTMLElement {
         el.style.width = '100%'; el.style.height = '100%';
         el.style.setProperty('--ha-card-border-radius', '0');
       }
-      el.style.setProperty('--ha-card-background', 'transparent');
+      // --ha-card-background: on a card tile it is transparent, so the card shows the tile's
+      // glass (the box). A full-screen card has no tile to show, and transparent is not "the
+      // surface behind" for a card that builds on the variable: cielo's forecast deck is
+      // color-mix(var(--ha-card-background) 86%, transparent), so transparent made the deck
+      // see-through to the card's own sky — dark, under dark text, on a bright page, where
+      // HA's real surface colour makes it a near-opaque light deck. The card page gives it
+      // that surface: the tile colour HA_VARS already maps --card-background-color to, light
+      // or dark with HomeView's mode (and --primary-text-color below pairs with it either
+      // way). No aura sits behind a card page, so no card loses a backdrop it could show.
+      el.style.setProperty('--ha-card-background', this._spec.fullCard ? 'var(--hv-tile)' : 'transparent');
       // Home Assistant's cards in HomeView's look: its icon / text colours, font and header size
       for (const [k, v] of [['--state-icon-color', 'var(--hv-icon)'], ['--paper-item-icon-color', 'var(--hv-icon)'],
         ['--primary-text-color', 'var(--hv-fg)'], ['--secondary-text-color', 'var(--hv-fg2)'], ['--ha-card-header-color', 'var(--hv-fg)'],

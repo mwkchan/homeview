@@ -102,10 +102,13 @@ test('card page: header: title / date bring that line back over the card; none a
 });
 
 test('card page: the card gets a card tile\'s surface and theme variables, in either mode', async () => {
-  // cielo's forecast deck is translucent over the card's background: on a transparent box over
-  // a transparent page it showed HA's (dark) dashboard on a bright HomeView page. The full-screen
-  // card's box is the tile surface now, its variables the tile's, and hass.themes.darkMode is
-  // HomeView's mode (cardHass) — the same treatment as a card in a section.
+  // cielo's forecast deck is color-mix(var(--ha-card-background) 86%, transparent) with
+  // var(--primary-text-color) text: a card tile's transparent --ha-card-background (show the
+  // tile's glass) made the deck see-through to cielo's own sky — dark under dark text on a
+  // bright page — where HA's real surface colour makes it a near-opaque light deck. So the
+  // full-screen card's --ha-card-background is that surface (the tile colour, as HA_VARS maps
+  // --card-background-color), its box is the tile surface, and hass.themes.darkMode is
+  // HomeView's mode (cardHass). A card in a section keeps transparent-over-glass.
   const made = [];
   globalThis.loadCardHelpers = async () => ({ createCardElement: () => { const el = new El('cielo-weather-card'); made.push(el); return el; } });
   const render = async (spec, dark) => {
@@ -123,7 +126,6 @@ test('card page: the card gets a card tile\'s surface and theme variables, in ei
       assert.equal(box.className, 'hacard', 'HA_VARS from the tile tint, both ways');
       assert.match(box.style.cssText, /background-color:var\(--g-tile, var\(--hv-tile\)\)/, 'the tile surface behind the card');
       assert.match(box.style.cssText, /background-image:var\(--g-sheen, none\)/);
-      assert.equal(el.style._props['--ha-card-background'], 'transparent');
       assert.equal(el.style._props['--primary-text-color'], 'var(--hv-fg)');
       assert.equal(el.style._props['--secondary-text-color'], 'var(--hv-fg2)');
       assert.equal(el.hass.themes.darkMode, dark, 'the card is told HomeView\'s mode');
@@ -131,5 +133,11 @@ test('card page: the card gets a card tile\'s surface and theme variables, in ei
     assert.match(full.box.style.cssText, /border-radius:0/, 'still edge to edge, no chrome');
     assert.doesNotMatch(full.box.style.cssText, /background:transparent/, 'never a transparent box');
     assert.equal(full.el.style._props['--ha-card-border-radius'], '0');
+    // a real surface, not transparent: a deck mixed from it (cielo's 86%) is near-opaque and
+    // pairs with --hv-fg text in either mode; the same colour HA_VARS gives
+    // --card-background-color on the box, so a card sees one surface whichever it reads
+    assert.equal(full.el.style._props['--ha-card-background'], 'var(--hv-tile)');
+    assert.match(hv.HA_VARS, /--card-background-color:var\(--hv-tile\)/);
+    assert.equal(tiled.el.style._props['--ha-card-background'], 'transparent', 'a section card tile still shows the tile glass');
   }
 });
