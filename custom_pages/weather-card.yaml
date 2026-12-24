@@ -13,4 +13,4 @@ icon: mdi:weather-partly-cloudy
 card: { type: custom:cielo-weather-card, entity: weather.home }
 # pills: true        # the status pills, floating over the card
 # chips: true        # Home's control chips, floating over the card
-# header: true       # the date / title block back, over the card
+# header: true       # the date / title block back, over the card (title / date: one line of it)

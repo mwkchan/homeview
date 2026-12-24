@@ -75,3 +75,21 @@ test('card page: header: true brings the title back; a plain custom page is unch
   assert.equal(plain._root.classList.contains('cardpage'), false);
   assert.equal(plain._page.fullCard, undefined);
 });
+
+test('card page: header: title / date bring that line back over the card; none and wrong values stay bare', () => {
+  const mk = (header) => {
+    const p = new hv.HomeViewPage();
+    p.setConfig({ page: 'custom', custom: 0, path: 'weather', order: ['weather'],
+      options: { custom_pages: [{ path: 'weather', title: 'Weather', card: CARD, header }] } });
+    p.hass = h; return p;
+  };
+  const title = mk('title');
+  assert.equal(title._page.noHead, undefined);
+  assert.doesNotMatch(title._head.innerHTML, /class="date"/, 'title over the card, no date');
+  assert.match(title._head.innerHTML, />Weather</);
+  const date = mk('date');
+  assert.match(date._head.innerHTML, /class="date"/, 'date over the card');
+  assert.doesNotMatch(date._head.innerHTML, /class="tt"/, 'no title');
+  assert.equal(mk('none')._page.noHead, true, 'none: as absent');
+  assert.equal(mk('banana')._page.noHead, true, 'a wrong value: the card page default (none), with a note');
+});

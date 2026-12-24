@@ -5149,8 +5149,30 @@ R.weather_animation = {
   action: (h, s, tile) => (s.entity ? moreInfo(tile, s.entity) : undefined),
 };
 
+/** header: — how much of the date / title block a page shows: true (or absent) = the date line
+ *  and the title row (menu / update icons, the title — a greeting on a phone's Home — a room's
+ *  temperature · humidity, the Guest label), 'title' = the title row only, 'date' = the date
+ *  line only (the icons and Guest label keep a row of their own), false / 'none' = neither.
+ *  Chips, people, pills, the page bar and the ✕ stay in every mode; edit mode always shows the
+ *  full block (rename, and which page you're on). Undefined = not written (a card: page then
+ *  shows none, any other page the full block); null = written wrong (headerNotes tells admins,
+ *  the page falls back to its default). */
+function headerMode(v) {
+  if (v === undefined) return undefined;
+  if (v === true) return 'full';
+  if (v === false || v === 'none') return 'none';
+  if (v === 'title' || v === 'date') return v;
+  return null;
+}
+/** What is wrong with a header:, for the admin note. */
+function headerNotes(v) {
+  return headerMode(v) === null
+    ? [`header: ${JSON.stringify(v)} isn't true, false, title, date or none (how much of the date / title block shows)`] : [];
+}
+
 /** card: { type: …, … } on a custom page: one Lovelace card filling the whole page — no header
- *  (header: true brings the title back, over the card), no sections, no wallpaper or background:
+ *  (header: true / title / date brings that much of it back, over the card), no sections, no
+ *  wallpaper or background:
  *  the card's own face edge to edge. The page bar, pills, chips, dots, swipe and the ✕ stay, over
  *  it. A custom page's own card:, else pages_config.<its path>.card; built-in pages keep theirs.
  *  Null = not a card page (no card:, or no type: in it). */
@@ -7097,7 +7119,7 @@ const PAGE_CSS = `
 /* Widgets fills the screen edge to edge: no page padding, square corners, no empty header above it
    (the page bar, when shown, stays above the board) */
 .page.boardpage { padding:0; }
-.head:empty { display:none; }   /* header: false with nothing else in it: no empty gap */
+.head:empty { display:none; }   /* header: false / none with nothing else in it: no empty gap */
 .page.boardpage .head:not(:empty) { margin:0; padding:10px clamp(14px, 2.2vw, 28px); }
 /* card: — one Lovelace card edge to edge: no padding, no wallpaper behind it, no header block;
    the page bar, pills, chips and edit bar float over the card (their taps still land) */
@@ -7661,14 +7683,16 @@ class HomeViewPage extends HTMLElement {
     // as on Home. Home's own come from home.chips (its builder); pages_config.home.chips wins.
     // Not on a page the guest view hides, and not where there is no title to put them under.
     const chipsSpec = custom?.chips ?? cfg.pages_config?.[titleKey]?.chips ?? pageCfg.chips;
-    // header: false — no date / title block (build your own Widgets page from bare tiles);
-    // the page bar, pills, chips, people, the ✕ and edit mode's bar stay (see _drawHead)
+    // header: — how much of the date / title block shows (headerMode): false / none builds your
+    // own Widgets page from bare tiles, title / date keep one line of it; the page bar, pills,
+    // chips, people, the ✕ and edit mode's bar stay in every mode (see _drawHead)
     const headerCfg = custom?.header ?? cfg.pages_config?.[titleKey]?.header ?? pageCfg.header;
-    if (headerCfg === false) page.noHead = true;
     // card: { type: … } — one Lovelace card filling the page (pageCard): no header unless
-    // header: true, no sections, no background; the controls float over it (.cardpage)
+    // header: asks for some, no sections, no background; the controls float over it (.cardpage)
     const fullCard = pageCard(custom, cfg, titleKey);
-    if (fullCard) { page.fullCard = fullCard; if (headerCfg !== true) page.noHead = true; }
+    page.headMode = headerMode(headerCfg) || (fullCard ? 'none' : 'full');
+    if (fullCard) page.fullCard = fullCard;
+    if (page.headMode === 'none') page.noHead = true;
     // accent: — the page's accent colour instead of its tint's (orange = the Widgets board's);
     // bare tiles without one of their own get the board's orange (see _tile)
     const accentCfg = custom?.accent ?? cfg.pages_config?.[titleKey]?.accent ?? pageCfg.accent;
@@ -7766,7 +7790,7 @@ class HomeViewPage extends HTMLElement {
       if (odd.length) notes.push(`${custom ? `Page “${custom.path}”` : 'Your sections on this page'}: ${odd.slice(0, 6).join(', ')}${odd.length > 6 ? ` and ${odd.length - 6} more` : ''} — left out. Tile types: entity, room, ${USER_TILE_TYPES.join(', ')} or card: (README → Your own tiles). Only admins see this.`);
     }
     if (h.user?.is_admin) {   // show_when, patterns, defaults, format, confirm, section / customize keys
-      const pn = [...primitiveNotes(h, cfg, extra), ...backgroundNotes(bgCfg), ...accentNotes(accentCfg), ...cardPageNotes(custom, fullCard, bgCfg)];
+      const pn = [...primitiveNotes(h, cfg, extra), ...backgroundNotes(bgCfg), ...accentNotes(accentCfg), ...cardPageNotes(custom, fullCard, bgCfg), ...headerNotes(headerCfg)];
       if (pn.length) notes.push(`${custom ? `Page “${custom.path}”` : 'HomeView'}: ${pn.slice(0, 5).join('; ')}${pn.length > 5 ? ` and ${pn.length - 5} more` : ''} (custom_pages/README.md). Only admins see this.`);
     }
     if (h.user?.is_admin) {
@@ -8688,7 +8712,7 @@ class HomeViewPage extends HTMLElement {
       const s = roomSummary(h, room);
       roomSub = [s.t !== null ? `${fmt(s.t, 1)}°` : null, s.hu !== null ? `${fmt(s.hu, 0)}%` : null].filter(Boolean).join(' · ');
     }
-    const key = JSON.stringify([today, page.title, titleHold, yamlDash, editing, canEdit, updOn, stale, kiosk, here, roomSub, looks, chips.map((c) => h.states[c.entity]?.state), pills.map(([id, p]) => [id, p.text, p.alert, p.active, p.tone]), people.map((id) => h.states[id]?.state)]);
+    const key = JSON.stringify([today, page.headMode, page.title, titleHold, yamlDash, editing, canEdit, updOn, stale, kiosk, here, roomSub, looks, chips.map((c) => h.states[c.entity]?.state), pills.map(([id, p]) => [id, p.text, p.alert, p.active, p.tone]), people.map((id) => h.states[id]?.state)]);
     this._renderDots(kiosk, here);
     this._renderFs();
     if (key === this._headKey) return;
@@ -8734,17 +8758,24 @@ class HomeViewPage extends HTMLElement {
     const guestBtn = this._builtGuest ? '<button class="gchip" data-guest title="Guest view: person pages, cameras and calendars are hidden">Guest</button>' : '';
     const closeBtn = page.close ? '<button class="back xclose" data-close-page title="Close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button>' : '';
     const pillsHtml = pills.length ? `<div class="pills">${shownPills.map(([id, p]) => `<button class="pill${p.alert ? ' alert' : p.tone ? ` t-${p.tone}` : p.active ? ' t-on' : ''}" data-pill="${id}"><i data-i="${esc(p.icon)}"></i><span class="pt">${esc(p.text)}</span>${p.popup ? '<ha-icon icon="mdi:chevron-right" style="--mdc-icon-size:15px;opacity:.6"></ha-icon>' : ''}</button>`).join('')}</div>` : '';
-    // header: false — no date / title block; the page bar, pills, chips, people, the Guest label,
-    // the ✕ and (while editing) the edit bar stay, and edit mode shows the title again (rename,
-    // and which page you're on). With nothing left the head is empty and takes no room (.head:empty).
-    const noHead = !!page.noHead && !editing;
+    // header: (headerMode) — 'none': no date / title block; 'title': the title row only; 'date':
+    // the date line only (the menu / update icons and the Guest label keep a row of their own,
+    // as with 'none'). The page bar, pills, chips, people, the ✕ and (while editing) the edit
+    // bar stay in every mode, and edit mode shows the full block again (rename, and which page
+    // you're on). With nothing left the head is empty and takes no room (.head:empty).
+    const headMode = editing ? 'full' : page.headMode || (page.noHead ? 'none' : 'full');
+    const noHead = headMode === 'none';
     const bareHead = noHead && (menuBtn || updBtn || chips.length || people.length || guestBtn)
       ? `<div class="tblock"><div class="title">${menuBtn}${updBtn}${guestBtn}</div>${chipsPeople}</div>` : '';
+    const dateLine = headMode === 'full' || headMode === 'date' ? `<div class="date">${esc(today)}</div>` : '';
+    const titleRow = headMode === 'full' || headMode === 'title'
+      ? `<div class="title">${menuBtn}${updBtn}<span class="tt"${titleHold || (canEdit && !editing) ? ' data-title' : ''}${titleHold ? ' data-title-hold' : ''}${canEdit && !editing ? ' title="Double-tap to edit"' : ''}>${esc(this._phone && page.greet && h.user?.name && !editing ? `Hi ${h.user.name.split(' ')[0]}` : page.title)}</span>${editing && canEdit ? '<button class="back hb" data-rename title="Rename this page" aria-label="Rename this page"><ha-icon icon="mdi:rename-outline"></ha-icon></button>' : ''}${roomSub ? `<span class="sub">${esc(roomSub)}</span>` : ''}${guestBtn}</div>`
+      : menuBtn || updBtn || guestBtn ? `<div class="title">${menuBtn}${updBtn}${guestBtn}</div>` : '';
     head.innerHTML = page.minimalHead ? `${topbar}${editbar}`
       : noHead ? `${topbar}${bareHead}${closeBtn}${pillsHtml}${editbar}`
       : `${topbar}<div class="tblock">
-        <div class="date">${esc(today)}</div>
-        <div class="title">${menuBtn}${updBtn}<span class="tt"${titleHold || (canEdit && !editing) ? ' data-title' : ''}${titleHold ? ' data-title-hold' : ''}${canEdit && !editing ? ' title="Double-tap to edit"' : ''}>${esc(this._phone && page.greet && h.user?.name && !editing ? `Hi ${h.user.name.split(' ')[0]}` : page.title)}</span>${editing && canEdit ? '<button class="back hb" data-rename title="Rename this page" aria-label="Rename this page"><ha-icon icon="mdi:rename-outline"></ha-icon></button>' : ''}${roomSub ? `<span class="sub">${esc(roomSub)}</span>` : ''}${guestBtn}</div>
+        ${dateLine}
+        ${titleRow}
         ${chipsPeople}
       </div>${closeBtn}${pillsHtml}${editbar}`;
     head.querySelector('[data-close-page]')?.addEventListener('click', () => this._closePage());

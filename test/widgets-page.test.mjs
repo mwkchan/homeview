@@ -91,3 +91,42 @@ test('a DIY widgets page builds: bare tiles, the slideshow, the glass pane marks
   assert.ok(clock.classList.contains('hv-bigshadow'), 'bare clock: the board\'s soft shadow');
   assert.doesNotMatch(p._head.innerHTML, /class="date"/);
 });
+
+test('header: title / date / none keep one line, or none; true and absent unchanged', () => {
+  const mk = (header) => page({ page: 'custom', custom: 0, path: 'p', order: ['p'],
+    options: { custom_pages: [{ path: 'p', title: 'Plain', ...(header === undefined ? {} : { header }),
+      chips: ['lock.front_door'], sections: [] }] } });
+  const full = mk(undefined)._head.innerHTML;
+  assert.equal(mk(true)._head.innerHTML, full, 'header: true = absent, byte for byte');
+  assert.equal(mk('none')._head.innerHTML, mk(false)._head.innerHTML, 'header: none = false, byte for byte');
+  const title = mk('title')._head.innerHTML;
+  assert.doesNotMatch(title, /class="date"/, 'title only: no date line');
+  assert.match(title, />Plain</, 'title only: the title stands');
+  assert.match(title, /data-chip=/, 'title only: chips stay');
+  const date = mk('date')._head.innerHTML;
+  assert.match(date, /class="date"/, 'date only: the date line stands');
+  assert.doesNotMatch(date, /class="tt"/, 'date only: no title');
+  assert.match(date, /data-chip=/, 'date only: chips stay');
+  // pages_config on a built-in page too
+  const home = page({ page: 'home', path: 'home', order: ['home'],
+    options: { pages_config: { home: { header: 'title' } } } });
+  assert.doesNotMatch(home._head.innerHTML, /class="date"/, 'pages_config.<page>.header: title');
+  assert.match(home._head.innerHTML, /class="tt"/);
+});
+
+test('header: a wrong value falls back to the full block, with an admin note; edit mode shows all', () => {
+  const p = page({ page: 'custom', custom: 0, path: 'p', order: ['p'],
+    options: { custom_pages: [{ path: 'p', title: 'Plain', header: 'banana', sections: [] }] } });
+  assert.match(p._head.innerHTML, /class="date"/, 'invalid: the full block, as without the key');
+  assert.match(p._head.innerHTML, />Plain</);
+  const walk = (el) => [el, ...(el.children || []).flatMap(walk)];
+  assert.ok(walk(p._root).some((c) => c.className === 'note'
+    && /header: "banana" isn't true, false, title, date or none/.test(c.textContent || '')), 'the admin note shows');
+  globalThis.sessionStorage.setItem('homeview-edit', '1');
+  try {
+    const e = page({ page: 'custom', custom: 0, path: 'p', order: ['p'],
+      options: { custom_pages: [{ path: 'p', title: 'Plain', header: 'date', sections: [] }] } });
+    assert.match(e._head.innerHTML, />Plain</, 'edit mode: the title is back (rename, Done)');
+    assert.match(e._head.innerHTML, /data-edit-off/);
+  } finally { globalThis.sessionStorage.removeItem('homeview-edit'); }
+});

@@ -14,7 +14,8 @@ subview: true                     # true = not in the page bar or the swipe orde
 admin_only: false                 # true = only viewers who see every page (admins, or access: all)
 pills: false                      # true = the status pills (alarm, energy, lights …) at the top, as on Home
 # chips: true                     # Home's control chips under the title (or your own list, as home.chips)
-# header: false                   # no date / title block (build your own Widgets page: my-widgets.yaml)
+# header: false                   # no date / title block (or none; title / date keeps one line;
+#                                 # build your own Widgets page: my-widgets.yaml)
 # background: { photo_aura: true }    # the slideshow's photo, blurred, behind the whole page
 # background: { weather_aura: true }  # or the weather animation's sky, blurred, instead
 # accent: orange                  # the page's accent colour (bare: tiles get the board's orange anyway)

@@ -333,7 +333,8 @@ big: true }`), and `date_time: false` takes the big layout's time and date row a
 
 **Shaping a whole page.** A custom page (or a built-in page under `pages_config.<page>`) can
 carry Home's control chips (`chips: true`, or your own list), drop its date / title block
-(`header: false`), and sit over an aura background: the slideshow's photo blurred behind the
+(`header: false` / `none`, or keep half of it: `header: title` / `header: date`), and sit
+over an aura background: the slideshow's photo blurred behind the
 page (`background: { photo_aura: true }`, or a fixed `image:`), or the weather animation's sky
 (`background: { weather_aura: true }`). Or a custom page can be one Lovelace card and nothing
 else — `card: { type: …, … }` fills the page edge to edge, no header, background or border,
@@ -476,8 +477,8 @@ key](../custom_pages/README.md#every-key).
 | `pages_config.<page>.chips[].off_warn` | boolean | — | next | Amber while off (something that should stay on). |
 | `pages_config.<page>.chips[].tap` | `more-info` | — | next | `more-info`: open the details instead of switching. |
 | `pages_config.<page>.chips[].label` | string | — | next | A short word beside the icon on tablets and in a browser ("Auto lights"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one. |
-| `pages_config.<page>.header` | boolean | `true` | next | `false` = no date / title block at the top (build your own Widgets page from `bare:` tiles); the page bar, pills, chips and people stay, and edit mode shows the title again. |
-| `pages_config.<page>.card` | object | — | next | Your own page only: one Lovelace card filling the whole page, edge to edge — no header (unless `header: true`), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`. |
+| `pages_config.<page>.header` | boolean, `true`, `false`, `title`, `date`, `none` | `true` | next | How much of the date / title block at the top shows: `true` (or nothing) = the date line and the title row; `title` = the title row only; `date` = the date line only; `false` / `none` = neither (build your own Widgets page from `bare:` tiles). The page bar, pills, chips and people stay in every mode, and edit mode shows the full block again. |
+| `pages_config.<page>.card` | object | — | next | Your own page only: one Lovelace card filling the whole page, edge to edge — no header (unless `header: true` / `title` / `date` brings that much of it back, over the card), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`. |
 | `pages_config.<page>.sections` | list of sections | — | 0.2.0 | Your own sections on this page (see [Your own tiles, cards and pages](#your-own-tiles-cards-and-pages)). |
 | `pages_config.<page>.hold` | page | — | 0.8.8 | Hold the page's title to open this page (a path), e.g. `admin`. |
 | `pages_config.<page>.popup` | boolean | `false` | 0.8.9 | A built-in page as a pop-up: not in the page bar or the swipe order, opened from its pill (Energy); ✕ goes back. |

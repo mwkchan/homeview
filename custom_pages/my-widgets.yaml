@@ -2,7 +2,8 @@
 #
 # The built-in Widgets board is fixed; this page is yours: move the tiles, resize them, add
 # entity tiles and cards, drop what you don't want. Three options make it work:
-#   header: false             no date / title block at the top (edit mode shows it again)
+#   header: false             no date / title block at the top (edit mode shows it again;
+#                             header: title / date would keep one line of it)
 #   background: { photo_aura: true }   the slideshow's photo, blurred, behind the page
 #   bare: true on a tile      no tile background — the Widgets board's look (and its orange accent;
 #                             accent: on a tile or the page changes it, accent: false keeps the page's)

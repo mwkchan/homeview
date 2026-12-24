@@ -39,9 +39,10 @@
   the other tiles keep their exact cells. `phone_size:` and `customize.<entity>.size` too
   (a list layout rounds a fractional size up).
 
-- **Your own Widgets page:** `header: false` on a custom page (or `pages_config.<page>.header`)
-  takes away the date / title block — the page bar, pills, chips, people, the ✕ and edit mode
-  stay (edit mode shows the title again). With `bare: true` on tiles (date, clock, forecast and
+- **Your own Widgets page:** `header:` on a custom page (or `pages_config.<page>.header`) chooses
+  how much of the date / title block shows — `false` / `none` takes it away, `title` keeps the
+  title row only, `date` the date line only, `true` (or nothing) both. The page bar, pills,
+  chips, people, the ✕ and edit mode stay in every mode (edit mode shows the full block again). With `bare: true` on tiles (date, clock, forecast and
   agenda get the Widgets board's look; any other tile or card is simply transparent), a
   `{ type: slideshow }` tile of your own (its folder follows the Widgets slideshow settings,
   guests get the guest slideshow or the samples), and the photo-aura `background:`, a custom
