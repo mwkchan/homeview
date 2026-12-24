@@ -84,7 +84,7 @@ const EXPORTS = ['HV_VERSION', 'buildModel', 'R', 'PILLS', 'PAGES', 'userTile', 
   'cleanName', 'nameFor', 'plusWord', 'confirmName', 'nameParts', 'lightOrder', 'liveLightOrder', 'sheetCloser', 'pressGuard', 'SHEET_QUIET_MS',
   'shareCollection', 'sharePeriod', 'shareValue', 'severityTone', 'shareDecimals', 'domainOf', 'slideState', 'SLIDE_RESCAN_MS',
   'SLIDE_SETTLE_MS', 'loadSourceOptions', 'resolveFrom', 'fontSrc', 'fontStack', 'FONT_PRESETS', 'glassPalette', 'glassWall', 'pageBackground', 'backgroundNotes', 'slideshowFolder', 'slideshowTile', 'BACKGROUND_KEYS', 'capL', 'relLum',
-  'hslRgb', 'lookOf', 'lookKey', 'photoAura', 'accentVars', 'accentNotes', 'sizeCell', 'sizeRounded', 'TILE_CSS', 'REDUCE_KEY', 'screenReduced', 'setScreenReduced', 'styleOf', 'screenLook', 'pageCard', 'cardPageNotes', 'weatherScene', 'drawWeather', 'weatherEntity', 'WX_SCENES',
+  'hslRgb', 'lookOf', 'lookKey', 'photoAura', 'accentVars', 'accentNotes', 'sizeCell', 'sizeRounded', 'TILE_CSS', 'REDUCE_KEY', 'screenReduced', 'setScreenReduced', 'styleOf', 'screenLook', 'pageCard', 'cardPageNotes', 'weatherScene', 'drawWeather', 'weatherEntity', 'WX_SCENES', 'moonPhase',
   'setScreenLook', 'SCREEN_LOOK_KEY', 'hvScreensaver', 'OFFER_KEY', 'OFFER_TYPE', 'OFFER_TITLE', 'OFFER_TEXT', 'OFFER_DOCS', 'offerIsDev',
   'offerAnswer', 'offerDashExists', 'offerDecide', 'offerPath', 'offerCreate', 'offerDismiss', 'offerScreenOk', 'offerHtml', 'offerCss',
   'hvOfferSeen', 'cssColor', 'safeUrl', 'toneColor', 'activeColor', 'avatarUrl', 'offerOpen', 'hueOf', 'KIND_TONES'];

@@ -63,6 +63,63 @@ test('weather scene: day, night, twilight and the sun\'s place', () => {
   assert.equal(hv.weatherScene('rainy', { state: 'below_horizon', attributes: {} }, 60).day, false);
 });
 
+test('moon phase: computed from the synodic month, lit side by hemisphere', () => {
+  const synodic = 29.530588853 * 864e5, epoch = Date.UTC(2000, 0, 6, 18, 14);   // a new moon
+  const at = (cycles) => hv.moonPhase(epoch + cycles * synodic);
+  assert.ok(at(0).illum < 0.001 && at(0).waxing, 'new: dark, about to wax');
+  assert.ok(Math.abs(at(0.25).illum - 0.5) < 0.001 && at(0.25).waxing, 'first quarter: half lit, waxing');
+  assert.ok(at(0.5).illum > 0.999, 'full: all lit');
+  assert.ok(Math.abs(at(0.75).illum - 0.5) < 0.001 && !at(0.75).waxing, 'last quarter: half lit, waning');
+  assert.ok(at(0.125).illum > 0.1 && at(0.125).illum < 0.2, 'waxing crescent');
+  assert.ok(at(0.375).illum > 0.8 && at(0.375).illum < 0.9, 'waxing gibbous');
+  assert.ok(at(-0.25).phase > 0.74 && at(-0.25).phase < 0.76, 'before the epoch wraps round');
+  // against the almanac: new 2025-01-29, full 2025-02-12, and Christmas Eve 2026 just past full
+  assert.ok(hv.moonPhase(Date.UTC(2025, 0, 29, 12, 36)).illum < 0.01, 'a real new moon');
+  assert.ok(hv.moonPhase(Date.UTC(2025, 1, 12, 13, 53)).illum > 0.99, 'a real full moon');
+  const eve = hv.moonPhase(Date.UTC(2026, 11, 24, 22, 0));
+  assert.ok(eve.illum > 0.98 && !eve.waxing, '2026-12-24: a waning gibbous, near full');
+  // the scene carries it, and the southern hemisphere lights the other side
+  const night = sun(-25, 350), t = epoch + 0.125 * synodic;
+  assert.equal(hv.weatherScene('clear-night', night, 60, t, 51.5).moon.south, false);
+  assert.equal(hv.weatherScene('clear-night', night, 60, t, -33.9).moon.south, true);
+  assert.equal(hv.weatherScene('clear-night', night, 60, t).moon.south, false, 'no latitude: northern');
+  assert.ok(Math.abs(hv.weatherScene('clear-night', night, 60, t, 51.5).moon.illum - at(0.125).illum) < 1e-9);
+});
+
+test('drawWeather: the moon\'s terminator follows the phase', () => {
+  // record the lit path: the outer arc (which limb) and the terminator ellipse (width, bulge)
+  const lit = (phase, south = false) => {
+    const calls = [];
+    const grad = { addColorStop: () => {} };
+    const ctx = new Proxy({}, { get: (o, k) => (k === 'createLinearGradient' || k === 'createRadialGradient'
+      ? () => grad : (...a) => calls.push([k, ...a])), set: () => true });
+    const scene = { ...hv.weatherScene('clear-night', sun(-25, 350), 60, Date.UTC(2026, 0, 1), south ? -33.9 : 51.5),
+      cloud: 0, stars: false,
+      moon: { phase, illum: (1 - Math.cos(phase * 2 * Math.PI)) / 2, waxing: phase < 0.5, south } };
+    hv.drawWeather(ctx, 400, 400, scene, 0);
+    const sr = 400 * 0.085;
+    const arc = calls.find((c) => c[0] === 'arc' && Math.abs(c[3] - sr) < 1e-9 && c[4] < 0);
+    const term = calls.find((c) => c[0] === 'ellipse');
+    return { arcAnti: arc[6], termRx: term[3] / sr, termAnti: term[8] };
+  };
+  // northern: waxing lights the right limb, waning the left
+  assert.equal(lit(0.125).arcAnti, false, 'waxing crescent: round the right limb');
+  assert.equal(lit(0.875).arcAnti, true, 'waning crescent: round the left limb');
+  // the terminator bulges into the lit side for a crescent, the dark for a gibbous moon
+  assert.equal(lit(0.125).termAnti, true, 'waxing crescent: terminator through the right');
+  assert.equal(lit(0.375).termAnti, false, 'waxing gibbous: terminator through the left');
+  assert.equal(lit(0.625).termAnti, true, 'waning gibbous: terminator through the right');
+  assert.equal(lit(0.875).termAnti, false, 'waning crescent: terminator through the left');
+  // its width is the phase cosine: the full disc at new/full, a straight line at the quarters
+  assert.ok(lit(0).termRx > 0.99 && lit(0.5).termRx > 0.99, 'new and full: terminator at the limb');
+  assert.ok(lit(0.25).termRx < 0.01 && lit(0.75).termRx < 0.01, 'quarters: a straight terminator');
+  assert.ok(Math.abs(lit(0.125).termRx - Math.SQRT1_2) < 0.01, 'in between: |cos| of the phase');
+  // southern: mirrored — a waxing crescent lights the left
+  assert.equal(lit(0.125, true).arcAnti, true, 'southern waxing: round the left limb');
+  assert.equal(lit(0.125, true).termAnti, false, 'southern waxing crescent: terminator through the left');
+  assert.equal(lit(0.625, true).arcAnti, false, 'southern waning: round the right limb');
+});
+
 test('weather aura: config resolution and the guest rules', () => {
   assert.deepEqual(hv.pageBackground(h, {}, { weather_aura: true }, false),
     { weatherAura: true, entity: 'weather.home', animation: true, veil: undefined }, 'the weather entity is found');

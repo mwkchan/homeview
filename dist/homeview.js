@@ -4998,9 +4998,21 @@ const WX_SCENES = {
   windy: { cloud: 0.35, wind: 1 }, 'windy-variant': { cloud: 0.55, wind: 1 },
   exceptional: { cloud: 0.92, rain: 1, wind: 1, lightning: true },
 };
+/** The moon's phase at time t (ms): where it is in its cycle (0 new, 0.25 first quarter,
+ *  0.5 full, 0.75 last quarter), how much of the disc is lit (0–1), and whether it is waxing
+ *  (growing; the lit side is the right in the northern hemisphere, the left in the southern).
+ *  Mean elements only — synodic months from the new moon of 2000-01-06 18:14 UTC — which is
+ *  within a few hours of the real phase, plenty for a drawing, and finer than HA's
+ *  sensor.moon_phase, whose eight names would quantise the terminator. Pure. */
+function moonPhase(t) {
+  const synodic = 29.530588853 * 864e5;   // a lunar month, in ms
+  const phase = (((t - Date.UTC(2000, 0, 6, 18, 14)) % synodic) + synodic) % synodic / synodic;
+  return { phase, illum: (1 - Math.cos(phase * 2 * Math.PI)) / 2, waxing: phase < 0.5 };
+}
 /** A condition (and the sun) → what to draw. `sun` is sun.sun's state object or null; `minutes`
- *  is the time of day, for the sun's place when HA gives no elevation / azimuth. Pure. */
-function weatherScene(condition, sun, minutes) {
+ *  is the time of day, for the sun's place when HA gives no elevation / azimuth; `now` (ms) and
+ *  the home's `latitude` set the moon's phase and which side of it is lit. Pure. */
+function weatherScene(condition, sun, minutes, now = Date.now(), latitude) {
   const base = WX_SCENES[condition] || { cloud: 0.5 };
   const a = sun?.attributes || {};
   const elevation = Number.isFinite(Number(a.elevation)) && a.elevation !== undefined ? Number(a.elevation) : null;
@@ -5017,6 +5029,7 @@ function weatherScene(condition, sun, minutes) {
   else if (Number.isFinite(minutes) && day) sunY = 0.85 - Math.sin(Math.min(1, Math.max(0, (minutes - 360) / 840)) * Math.PI) * 0.62;
   return { condition: WX_SCENES[condition] ? condition : 'cloudy', cloud: 0, rain: 0, snow: 0, hail: 0,
     fog: 0, wind: 0, lightning: false, ...base, day, daylight, elevation, sunX, sunY,
+    moon: { ...moonPhase(now), south: Number(latitude) < 0 },
     stars: daylight < 0.35 && base.cloud < 0.6 };
 }
 const _wxSeed = (() => {   // the same scatter every draw (and on every tile), from a fixed seed
@@ -5049,15 +5062,30 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
   }
   // the sun, or the moon: a glow and a disc, behind the clouds
   const sx = scene.sunX * w, sy = scene.sunY * h, sr = u * 0.085;
+  const moon = scene.moon || moonPhase(Date.now());
   const glow = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 4.2);
   const glowCol = scene.day ? '255,214,120' : '190,205,235';
-  glow.addColorStop(0, `rgba(${glowCol},${scene.day ? 0.55 : 0.28})`); glow.addColorStop(1, `rgba(${glowCol},0)`);
+  glow.addColorStop(0, `rgba(${glowCol},${scene.day ? 0.55 : 0.08 + 0.2 * moon.illum})`);
+  glow.addColorStop(1, `rgba(${glowCol},0)`);
   ctx.fillStyle = glow; ctx.fillRect(sx - sr * 4.2, sy - sr * 4.2, sr * 8.4, sr * 8.4);
-  ctx.fillStyle = scene.day ? '#FFF3C4' : '#E8EDF5';
-  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
-  if (!scene.day) {   // the moon's shadowed bite
-    ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.9);
-    ctx.beginPath(); ctx.arc(sx + sr * 0.45, sy - sr * 0.25, sr * 0.85, 0, 6.29); ctx.fill();
+  if (scene.day) {
+    ctx.fillStyle = '#FFF3C4';
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
+  } else {
+    // the moon at its real phase: the dark disc just shows (earthshine), then the lit part —
+    // the outer semicircle on the lit side closed by the terminator, a half-ellipse whose
+    // width is the phase's cosine (a straight line at the quarters, the far limb at new/full),
+    // bulging into the lit side for a crescent and into the dark for a gibbous moon. Waxing
+    // lights the right in the northern hemisphere, the left in the southern; waning the other.
+    ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.55);
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
+    const litRight = moon.waxing !== !!moon.south, crescent = moon.illum < 0.5;
+    const termX = Math.max(sr * Math.abs(Math.cos(moon.phase * 2 * Math.PI)), sr * 0.001);
+    ctx.fillStyle = '#E8EDF5';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, -Math.PI / 2, Math.PI / 2, !litRight);   // top to bottom, round the lit limb
+    ctx.ellipse(sx, sy, termX, sr, 0, Math.PI / 2, 3 * Math.PI / 2, crescent === litRight);
+    ctx.fill();
   }
   // clouds: soft overlapping ellipses drifting with the wind (faster when windy)
   const nCloud = Math.round(scene.cloud * 8), drift = (0.004 + scene.wind * 0.02) * (t / 1000);
@@ -5128,7 +5156,8 @@ R.weather_animation = {
     const cv = tile.shadowRoot.querySelector('.wxa-cv');
     if (!cv) return;
     const zp = zParts(new Date(), h);
-    const scene = weatherScene(h.states[s.entity]?.state, h.states['sun.sun'], zp.H * 60 + zp.M);
+    const scene = weatherScene(h.states[s.entity]?.state, h.states['sun.sun'], zp.H * 60 + zp.M,
+      Date.now(), h.config?.latitude);
     const still = s.animation === false || mediaOn('(prefers-reduced-motion: reduce)');
     let st = tile._wxa;
     if (!st || st.cv !== cv) {
