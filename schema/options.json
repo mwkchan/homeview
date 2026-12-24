@@ -85,7 +85,8 @@
               { "name": "veil", "type": "number", "since": "unreleased", "description": "How strong the veil over the photo is, 0 to 1; without it, the Widgets board's veil." },
               { "name": "weather_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private)." },
               { "name": "entity", "type": "entity", "since": "unreleased", "description": "With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has." },
-              { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." }
+              { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." },
+              { "name": "blur", "type": "number", "since": "unreleased", "description": "With `weather_aura:`: the animation itself behind the page, blurred this many pixels, 0 to 60 (`0` = sharp, `12` is a good start); without it, the sky is sampled into the soft aura wash. It pauses off screen and is still with reduced motion or `animation: false`." }
             ]
           },
           {
@@ -647,7 +648,8 @@
             { "name": "veil", "type": "number", "since": "unreleased", "description": "How strong the veil over the photo is, 0 to 1; without it, the Widgets board's veil." },
             { "name": "weather_aura", "type": "boolean", "default": false, "since": "unreleased", "description": "The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private)." },
             { "name": "entity", "type": "entity", "since": "unreleased", "description": "With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has." },
-            { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." }
+            { "name": "animation", "type": "boolean", "default": true, "since": "unreleased", "description": "With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun)." },
+            { "name": "blur", "type": "number", "since": "unreleased", "description": "With `weather_aura:`: the animation itself behind the page, blurred this many pixels, 0 to 60 (`0` = sharp, `12` is a good start); without it, the sky is sampled into the soft aura wash. It pauses off screen and is still with reduced motion or `animation: false`." }
           ]
         },
         { "name": "header", "type": "boolean | string", "values": [true, false, "title", "date", "none"], "default": true, "since": "unreleased", "description": "How much of the date / title block at the top shows: `true` (or nothing) = the date line and the title row; `title` = the title row only; `date` = the date line only; `false` / `none` = neither (build your own Widgets page from `bare:` tiles). The page bar, pills, chips and people stay in every mode, and edit mode shows the full block again." },

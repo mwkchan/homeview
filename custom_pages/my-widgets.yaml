@@ -30,7 +30,7 @@ sections:
       - { type: forecast, bare: true, size: 2x2.5 }
       - { type: slideshow, size: 3x2 }
       # or the sky instead of the photo: - { type: weather_animation, size: 3x2 }
-      # (and background: { weather_aura: true } blurs that sky behind the page)
+      # (and background: { weather_aura: true, blur: 12 } puts that sky, live and blurred, behind the page)
       - { type: agenda, bare: true, days: 14, max: 5, size: 3x2 }
       # your own, for example:
       # - { entity: lock.front_door, bare: true }

@@ -336,8 +336,9 @@ carry Home's control chips (`chips: true`, or your own list), drop its date / ti
 (`header: false` / `none`, or keep half of it: `header: title` / `header: date`), and sit
 over an aura background: the slideshow's photo blurred behind the
 page (`background: { photo_aura: true }`, or a fixed `image:`), or the weather animation's sky
-(`background: { weather_aura: true }`). Or a custom page can be one Lovelace card and nothing
-else — `card: { type: …, … }` fills the page edge to edge, no header, background or border,
+(`background: { weather_aura: true }`; with `blur: 12` — pixels, `0` sharp — it is the
+animation itself behind the page, blurred that much, instead of the sampled wash). Or a
+custom page can be one Lovelace card and nothing else — `card: { type: …, … }` fills the page edge to edge, no header, background or border,
 with the page bar, pills, chips and swipe floating over it. Ready-made:
 [`my-widgets.yaml`](../custom_pages/my-widgets.yaml) (your own Widgets page) and
 [`weather-card.yaml`](../custom_pages/weather-card.yaml) (one card, the whole page).
@@ -467,6 +468,7 @@ key](../custom_pages/README.md#every-key).
 | `pages_config.<page>.background.weather_aura` | boolean | `false` | next | The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private). |
 | `pages_config.<page>.background.entity` | entity | — | next | With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has. |
 | `pages_config.<page>.background.animation` | boolean | `true` | next | With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun). |
+| `pages_config.<page>.background.blur` | number | — | next | With `weather_aura:`: the animation itself behind the page, blurred this many pixels, 0 to 60 (`0` = sharp, `12` is a good start); without it, the sky is sampled into the soft aura wash. It pauses off screen and is still with reduced motion or `animation: false`. |
 | `pages_config.<page>.chips` | list, boolean | — | next | Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'\|'` starts a new group), `true` for Home's chips, `false` or nothing for none. |
 | `pages_config.<page>.chips[].entity` | entity | — | next | The entity. |
 | `pages_config.<page>.chips[].name` | string | — | next | Its name (in the confirm sheet). |

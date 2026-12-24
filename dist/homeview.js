@@ -2443,6 +2443,9 @@ const TILE_CSS = `
 .t.wxa { padding:0; overflow:hidden; border-radius:var(--hv-radius, 28px); background:linear-gradient(180deg,#2C74C4,#BCDFF6);
   box-shadow:var(--g-photo-lift, 0 8px 22px rgba(0,0,0,.18)); }
 .t.wxa.bare { box-shadow:none; border:none; }
+/* background: { weather_aura: true, blur: 12 }: the sky itself as the page background */
+.t.wxa.wxa-live { border-radius:0; box-shadow:none; }
+.t.wxa.wxa-live::after { display:none; }
 .wxa-cv { position:absolute; inset:0; width:100%; height:100%; display:block; }
 /* glass: a photo or camera still floats: an inner rim over the picture (none in classic) */
 .t.slide::after, .t.cam::after, .t.wxa::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:var(--g-rim-img, none); pointer-events:none; z-index:3; }
@@ -4913,7 +4916,13 @@ function slideshowFolder(h, cfg, bg, guest, onUpdate) {
  *  fixed image: instead. `background: true` is the short form. Null = no background (not asked
  *  for, photo_aura: false, or no photo source). Whether it may show at all (glass, not night, not
  *  reduced transparency) is the caller's check, as for the board. */
-const BACKGROUND_KEYS = ['photo_aura', 'slideshow', 'slideshow_interval', 'image', 'veil', 'weather_aura', 'entity', 'animation'];
+const BACKGROUND_KEYS = ['photo_aura', 'slideshow', 'slideshow_interval', 'image', 'veil', 'weather_aura', 'entity', 'animation', 'blur'];
+/** background blur: (weather_aura: only): the animation itself behind the page, blurred this
+ *  many pixels — 0 is the sharp sky. Absent (or written wrong, backgroundNotes says so) the
+ *  sky is sampled into the soft aura wash, as before. Undefined = no live layer. */
+function backgroundBlur(bg) {
+  return typeof bg?.blur === 'number' && Number.isFinite(bg.blur) && bg.blur >= 0 && bg.blur <= 60 ? bg.blur : undefined;
+}
 /** The weather entity a tile or background means: its own, else the dashboard's weather:, else the
  *  first weather entity Home Assistant has (as the model finds it). Null = none (a plain sky). */
 function weatherEntity(h, cfg, entity) {
@@ -4924,10 +4933,13 @@ function pageBackground(h, cfg, bg, guest, onUpdate) {
   if (!isObj(bg)) return null;
   const veil = Number.isFinite(Number(bg.veil)) && bg.veil !== undefined ? Math.min(1, Math.max(0, Number(bg.veil))) : undefined;
   // background: { weather_aura: true } — the weather animation's sky, blurred, behind the page
-  // instead of a photo (entity: names the weather; animation: false = a still sky). Weather is
-  // not private, so guests get it too. It wins over a photo source named with it.
+  // instead of a photo (entity: names the weather; animation: false = a still sky; blur: <px>
+  // is the animation itself, live, blurred that much — 0 sharp — instead of the sampled wash).
+  // Weather is not private, so guests get it too. It wins over a photo source named with it.
   if (bg.weather_aura) {
-    return { weatherAura: true, entity: weatherEntity(h, cfg, bg.entity), animation: bg.animation !== false, veil };
+    const blur = backgroundBlur(bg);
+    return { weatherAura: true, entity: weatherEntity(h, cfg, bg.entity), animation: bg.animation !== false, veil,
+      ...(blur !== undefined ? { blur } : {}) };
   }
   if (bg.photo_aura === false || !(bg.photo_aura || bg.image || bg.slideshow)) return null;
   // a fixed picture (guests still get the guest slideshow: the picture may be a family photo)
@@ -4966,6 +4978,8 @@ function backgroundNotes(bg) {
   if (bg.image && bg.slideshow) out.push('background: image: and slideshow: together — the image wins');
   if (bg.weather_aura && (bg.photo_aura || bg.image || bg.slideshow)) out.push('background: weather_aura: and a photo source together — the weather wins');
   if (bg.entity !== undefined && !bg.weather_aura) out.push('background entity: is the weather_aura: weather entity');
+  if (bg.blur !== undefined && backgroundBlur(bg) === undefined) out.push('background blur: is pixels, 0 to 60 (0 = the sharp animation)');
+  if (bg.blur !== undefined && !bg.weather_aura) out.push('background blur: is the weather_aura: blur — the photo aura keeps its own');
   return out;
 }
 
@@ -5109,7 +5123,7 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
 R.weather_animation = {
   tick: 2000,   // pick up a new condition / the sun moving, and restart after being off screen
   key: (h, s) => `wxa:${s.entity || ''}`,
-  html: () => '<div class="t wxa"><canvas class="wxa-cv" aria-hidden="true"></canvas></div>',
+  html: (h, s) => `<div class="t wxa${s?.auraBlur !== undefined ? ' wxa-live' : ''}"><canvas class="wxa-cv" aria-hidden="true"></canvas></div>`,
   update(h, s, tile) {
     const cv = tile.shadowRoot.querySelector('.wxa-cv');
     if (!cv) return;
@@ -5123,10 +5137,15 @@ R.weather_animation = {
     }
     st.scene = scene; st.still = still; st.dim = !!s.night;
     const size = () => {
-      if (s.aura) { if (cv.width !== 480) { cv.width = 480; cv.height = 300; } return [480, 300]; }
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      const w = Math.max(2, Math.round((cv.clientWidth || tile.clientWidth || 300) * dpr));
-      const hh = Math.max(2, Math.round((cv.clientHeight || tile.clientHeight || 200) * dpr));
+      if (s.aura && s.auraBlur === undefined) { if (cv.width !== 480) { cv.width = 480; cv.height = 300; } return [480, 300]; }
+      // the live background (auraBlur: the page's blur: in px) renders under the screen's size —
+      // half at a real blur, three quarters at a slight one, CSS pixels sharp (0) — and never
+      // wider than 1920: a sky is soft shapes, and a wall tablet's frames are precious
+      const cap = s.auraBlur === undefined ? 1.5 : s.auraBlur >= 6 ? 0.5 : s.auraBlur > 0 ? 0.75 : 1;
+      const dpr = Math.min(cap, window.devicePixelRatio || 1);
+      let w = Math.max(2, Math.round((cv.clientWidth || tile.clientWidth || 300) * dpr));
+      let hh = Math.max(2, Math.round((cv.clientHeight || tile.clientHeight || 200) * dpr));
+      if (s.auraBlur !== undefined && w > 1920) { hh = Math.max(2, Math.round(hh * 1920 / w)); w = 1920; }
       if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
       return [w, hh];
     };
@@ -5134,7 +5153,7 @@ R.weather_animation = {
       const [w, hh] = size();
       drawWeather(st.ctx, w, hh, st.scene, t, st.dim);
       // a page's weather aura: sample this sky into the blurred layer every few seconds
-      if (tile._auraHost && Date.now() - st.sample > 4000) { st.sample = Date.now(); photoAura(tile, cv); }
+      if (tile._auraHost && s.auraBlur === undefined && Date.now() - st.sample > 4000) { st.sample = Date.now(); photoAura(tile, cv); }
     };
     if (still) { st.stop(); draw(42000); return; }   // one calm frame (the sun still moves, on the tick)
     if (st.raf) return;
@@ -7370,6 +7389,9 @@ homeview-strategy-editor { display:block; }
 .pgaura > canvas.aura { position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity 1.2s ease; pointer-events:none; }
 .pgaura > canvas.aura.on { opacity:1; }
 .pgaura-tile { position:fixed; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; z-index:-1; }
+/* blur: <px>: the weather animation itself in the layer (the veil ::after stays over it),
+   grown past the edges by twice the blur so the filter's fade-out never shows */
+.pgaura-live { position:absolute; inset:calc(var(--hv-pg-blur, 0px) * -2 - 6px); pointer-events:none; }
 @media (forced-colors: active) { .pgaura { display:none; } }
 /* room for the dots under the last tiles (phones scroll to the bottom) */
 .page.has-dots { padding-bottom:calc(var(--hv-pad) * 2 + 20px); }
@@ -7769,6 +7791,17 @@ class HomeViewPage extends HTMLElement {
         const img = new Image();
         img.onload = () => photoAura({ _auraHost: wrap }, img);
         img.src = bgSpec.image;
+      } else if (bgSpec.weatherAura && bgSpec.blur !== undefined) {
+        // blur: <px> — the animation itself as the background, live in the layer under the veil,
+        // blurred that much (0 = sharp). It is the same tile, placed from the clock, so it
+        // matches a visible weather_animation tile; it pauses off screen and is still with
+        // reduced motion, like the tile. The overscan (.pgaura-live) hides the blur's edges.
+        const t = this._tile({ kind: 'weather_animation', entity: bgSpec.entity, animation: bgSpec.animation, aura: true, auraBlur: bgSpec.blur, size: [1, 1] }, dark);
+        t.className = 'pgaura-live'; t.setAttribute('aria-hidden', 'true');
+        t._hvFree = true;
+        t.style.setProperty('--hv-pg-blur', `${bgSpec.blur}px`);
+        if (bgSpec.blur > 0) t.style.filter = `blur(${bgSpec.blur}px)`;
+        wrap.appendChild(t);
       } else if (bgSpec.weatherAura) {
         // the weather sky, drawn off screen and sampled into the blurred layer (drawWeather is
         // placed from the clock, so it matches a visible weather_animation tile of the same sky)

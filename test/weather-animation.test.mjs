@@ -137,3 +137,66 @@ test('weather aura: a page renders the layer, driven by a hidden weather tile', 
   classic.hass = h;
   assert.equal(walk(classic._root).filter((c) => c.className === 'pgaura').length, 0, 'classic: no layer, as the photo aura');
 });
+
+test('weather aura blur: config resolution, validation and the admin notes', () => {
+  // absent: no blur key at all, so the sampled wash is exactly as before
+  assert.equal('blur' in hv.pageBackground(h, {}, { weather_aura: true }, false), false);
+  assert.equal(hv.pageBackground(h, {}, { weather_aura: true, blur: 12 }, false).blur, 12);
+  assert.equal(hv.pageBackground(h, {}, { weather_aura: true, blur: 0 }, false).blur, 0, '0 is the sharp animation');
+  assert.equal(hv.pageBackground(h, {}, { weather_aura: true, blur: 60 }, false).blur, 60);
+  assert.equal(hv.pageBackground(h, {}, { weather_aura: true, blur: 12, animation: false, veil: 0.3 }, true).blur, 12,
+    'guests, a still sky and a veil all keep the blur');
+  for (const bad of [-1, 61, '12', true, NaN, null]) {
+    assert.equal('blur' in hv.pageBackground(h, {}, { weather_aura: true, blur: bad }, false), false,
+      `blur: ${String(bad)} falls back to the sampled wash`);
+    assert.match(hv.backgroundNotes({ weather_aura: true, blur: bad })[0], /blur: is pixels, 0 to 60/);
+  }
+  assert.deepEqual(hv.backgroundNotes({ weather_aura: true, blur: 0 }), []);
+  assert.deepEqual(hv.backgroundNotes({ weather_aura: true, blur: 12, entity: 'weather.home', animation: false, veil: 0.4 }), []);
+  // the photo aura keeps its own blur: naming one there is noted, and changes nothing
+  assert.match(hv.backgroundNotes({ photo_aura: true, blur: 12 })[0], /weather_aura: blur/);
+  assert.equal('blur' in (hv.pageBackground(h, { widgets: { slideshow: 'samples' } }, { photo_aura: true, blur: 12 }, false) || {}), false);
+});
+
+test('weather aura blur: the live animation in the layer, overscanned and veiled', () => {
+  const walk = (el) => [el, ...(el.children || []).flatMap(walk)];
+  const pageWith = (bg, extra = {}) => {
+    const page = new hv.HomeViewPage();
+    page.setConfig({ page: 'custom', custom: 0, path: 'heating', order: ['heating'],
+      options: { ...extra, custom_pages: [{ path: 'heating', title: 'Heating', background: bg, sections: [] }] } });
+    page.hass = h;
+    return page;
+  };
+  const blurred = pageWith({ weather_aura: true, blur: 12, veil: 0.3 });
+  const layer = walk(blurred._root).find((c) => c.className === 'pgaura');
+  assert.ok(layer, 'the aura layer is there');
+  const live = blurred._tiles.find((t) => t.spec.kind === 'weather_animation');
+  assert.equal(live.spec.auraBlur, 12);
+  assert.equal(live.className, 'pgaura-live');
+  assert.equal(live.parentElement, layer, 'the animation sits in the layer, under the veil');
+  assert.equal(live._auraHost, undefined, 'nothing samples it: it is the background');
+  assert.equal(live.style.filter, 'blur(12px)');
+  assert.equal(live.style._props['--hv-pg-blur'], '12px', 'the overscan follows the blur');
+  assert.equal(layer.style._props['--hv-pg-veil'], 'rgb(255 255 255 / 0.3)', 'the veil still applies');
+  assert.match(hv.R.weather_animation.html(h, live.spec, null), /class="t wxa wxa-live"/, 'square, no lift or rim');
+  assert.match(hv.PAGE_CSS, /\.pgaura-live \{ position:absolute; inset:calc\(var\(--hv-pg-blur, 0px\) \* -2 - 6px\);/);
+  assert.match(hv.TILE_CSS, /\.t\.wxa\.wxa-live \{ border-radius:0; box-shadow:none; \}/);
+
+  const sharp = pageWith({ weather_aura: true, blur: 0 });
+  const sharpTile = sharp._tiles.find((t) => t.spec.kind === 'weather_animation');
+  assert.equal(sharpTile.spec.auraBlur, 0);
+  assert.equal(sharpTile.className, 'pgaura-live', 'blur: 0 is still the live animation');
+  assert.equal(sharpTile.style.filter, undefined, 'no filter to pay for when sharp');
+
+  // no blur: the sampled wash, driven off screen exactly as before
+  const sampled = pageWith({ weather_aura: true });
+  const driver = sampled._tiles.find((t) => t.spec.kind === 'weather_animation');
+  assert.equal(driver.spec.auraBlur, undefined);
+  assert.equal(driver.className, 'pgaura-tile');
+  assert.ok(driver._auraHost, 'the driver samples into the layer');
+  assert.doesNotMatch(hv.R.weather_animation.html(h, driver.spec, null), /wxa-live/);
+
+  // the gating is the aura's, blur or not: classic has no layer
+  const classic = pageWith({ weather_aura: true, blur: 12 }, { style: 'classic' });
+  assert.equal(walk(classic._root).filter((c) => c.className === 'pgaura').length, 0, 'classic: no layer');
+});

@@ -119,6 +119,7 @@ pills: false                 # true: the status pills, as on Home
 #                            # build your own Widgets page (my-widgets.yaml)
 # background: { photo_aura: true }   # the slideshow's photo, blurred, behind the whole page
 # background: { weather_aura: true } # or the weather animation's sky, blurred, instead of a photo
+# background: { weather_aura: true, blur: 12 } # the animation itself, blurred 12px (0 = sharp)
 # accent: orange             # the page's accent colour (bare: tiles get the board's orange anyway)
 # card: { type: custom:cielo-weather-card, entity: weather.home }
 #                            # instead of sections: one card filling the whole page (weather-card.yaml)
@@ -406,6 +407,7 @@ the main README (All options).
 | `background.weather_aura` | boolean | `false` | next | The weather animation's sky, blurred under a veil, behind the whole page instead of a photo. Glass style only; off at night, in classic, with `glass.photo_aura: false` and with reduced transparency. Guests get it too (weather is not private). |
 | `background.entity` | entity | — | next | With `weather_aura:`: the weather entity; without it, the dashboard's weather entity, else the first one Home Assistant has. |
 | `background.animation` | boolean | `true` | next | With `weather_aura:`: `false` = a still sky (it still follows the condition and the sun). |
+| `background.blur` | number | — | next | With `weather_aura:`: the animation itself behind the page, blurred this many pixels, 0 to 60 (`0` = sharp, `12` is a good start); without it, the sky is sampled into the soft aura wash. It pauses off screen and is still with reduced motion or `animation: false`. |
 | `header` | boolean, `true`, `false`, `title`, `date`, `none` | `true` | next | How much of the date / title block at the top shows: `true` (or nothing) = the date line and the title row; `title` = the title row only; `date` = the date line only; `false` / `none` = neither (build your own Widgets page from `bare:` tiles). The page bar, pills, chips and people stay in every mode, and edit mode shows the full block again. |
 | `card` | object | — | next | One Lovelace card filling the whole page, edge to edge — no header (unless `header: true` / `title` / `date` brings that much of it back, over the card), no sections, no background or wallpaper; the page bar, pills, chips, dots and swipe float over it. The card's own settings, with its `type:`. |
 | `subview` | boolean | `false` | 0.8.8 | Not in the page bar or the swipe order: opened by a hold (or tap) that names it, with a ✕ that goes back. |

@@ -18,6 +18,7 @@ pills: false                      # true = the status pills (alarm, energy, ligh
 #                                 # build your own Widgets page: my-widgets.yaml)
 # background: { photo_aura: true }    # the slideshow's photo, blurred, behind the whole page
 # background: { weather_aura: true }  # or the weather animation's sky, blurred, instead
+# background: { weather_aura: true, blur: 12 }  # the animation itself, blurred 12px (0 = sharp)
 # accent: orange                  # the page's accent colour (bare: tiles get the board's orange anyway)
 # card: { type: custom:cielo-weather-card, entity: weather.home }
 #                                 # instead of sections: one card filling the whole page (weather-card.yaml)

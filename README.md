@@ -54,7 +54,7 @@ tables in the [configuration reference](docs/configuration.md#all-options) and
 | **Fractional tile sizes**, to the quarter cell | `{ type: date, size: 2x2.5 }` · `{ type: weather, size: 2x1.25, big: true }` |
 | A **weather tile, forced big or small** (the big layout scales into a 1.25-high tile; `date_time: false` hides its time/date row) | `{ type: weather, big: true }` |
 | **One card, the whole page**: a Lovelace card edge to edge, no header, background or border | `card: { type: custom:cielo-weather-card, entity: weather.home }` — see [`custom_pages/weather-card.yaml`](custom_pages/weather-card.yaml) |
-| A **weather animation tile** — just the sky, no words or numbers — and the same sky blurred behind a page | `{ type: weather_animation, size: 3x2 }` · `background: { weather_aura: true }` |
+| A **weather animation tile** — just the sky, no words or numbers — and the same sky behind a page, as a soft wash or the live animation blurred to order | `{ type: weather_animation, size: 3x2 }` · `background: { weather_aura: true, blur: 12 }` |
 
 The page keys (`background:`, `chips:`, `header:`, `accent:`) go on a custom page, or on a
 built-in page as `pages_config.<page>.background` and so on. The aura backgrounds are glass
