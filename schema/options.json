@@ -91,16 +91,18 @@
           },
           {
             "name": "chips", "type": "list | boolean", "since": "unreleased",
-            "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
+            "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, an object with the keys below, or a page shortcut `{ icon, label, tap: <page> }` with no entity; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
             "item": { "keys": [
-              { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity." },
+              { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity. Leave it out for a shortcut chip that only opens a page (`tap: <page>`, with `icon:` / `label:`)." },
               { "name": "name", "type": "string", "since": "unreleased", "description": "Its name (in the confirm sheet)." },
+              { "name": "icon", "type": "icon", "since": "unreleased", "description": "Its icon (a shortcut chip's, or an entity chip's in both states unless `icon_on` / `icon_off` say otherwise)." },
               { "name": "icon_on", "type": "icon", "since": "unreleased", "description": "The icon while on." },
               { "name": "icon_off", "type": "icon", "since": "unreleased", "description": "The icon while off." },
-              { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour." },
+              { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit." },
               { "name": "confirm", "type": "boolean | string | object", "keys_ref": "confirm", "since": "unreleased", "description": "Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`)." },
               { "name": "off_warn", "type": "boolean", "since": "unreleased", "description": "Amber while off (something that should stay on)." },
-              { "name": "tap", "type": "string", "values": ["more-info"], "since": "unreleased", "description": "`more-info`: open the details instead of switching." },
+              { "name": "tap", "type": "string", "since": "unreleased", "description": "What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise." },
+              { "name": "hold", "type": "string", "since": "unreleased", "description": "What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it)." },
               { "name": "label", "type": "string", "since": "unreleased", "description": "A short word beside the icon on tablets and in a browser (\"Auto lights\"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one." }
             ] }
           },
@@ -324,17 +326,19 @@
         { "name": "max_light_rooms", "type": "number", "default": 2, "since": "0.4.0", "description": "How many Lights tiles HomeView picks by itself.", "example": 2 },
         {
           "name": "chips", "type": "list | false", "auto": "the alarm, garage doors and gates, locks and a water shut-off valve", "since": "0.6.0", "editor": true,
-          "description": "Round control chips under the title: an entity, or an object with the keys below; `'|'` between two starts a new group (a gap before the next chip); `false` = none. Drag them in edit mode to reorder.",
+          "description": "Round control chips under the title: an entity, an object with the keys below, or a page shortcut `{ icon, label, tap: <page> }` with no entity; `'|'` between two starts a new group (a gap before the next chip); `false` = none. Drag them in edit mode to reorder.",
           "item": {
             "keys": [
-              { "name": "entity", "type": "entity", "since": "0.6.0", "description": "The entity." },
+              { "name": "entity", "type": "entity", "since": "0.6.0", "description": "The entity. Leave it out for a shortcut chip that only opens a page (`tap: <page>`, with `icon:` / `label:`)." },
               { "name": "name", "type": "string", "since": "0.6.0", "description": "Its name (in the confirm sheet)." },
+              { "name": "icon", "type": "icon", "since": "unreleased", "description": "Its icon (a shortcut chip's, or an entity chip's in both states unless `icon_on` / `icon_off` say otherwise)." },
               { "name": "icon_on", "type": "icon", "since": "0.6.0", "description": "The icon while on." },
               { "name": "icon_off", "type": "icon", "since": "0.6.0", "description": "The icon while off." },
-              { "name": "color", "type": "color", "default": "security", "since": "0.8.8", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour." },
+              { "name": "color", "type": "color", "default": "security", "since": "0.8.8", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit." },
               { "name": "confirm", "type": "boolean | string | object", "keys_ref": "confirm", "since": "0.6.0", "description": "Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`)." },
               { "name": "off_warn", "type": "boolean", "since": "0.6.0", "description": "Amber while off (something that should stay on)." },
-              { "name": "tap", "type": "string", "values": ["more-info"], "since": "0.6.0", "description": "`more-info`: open the details instead of switching." },
+              { "name": "tap", "type": "string", "since": "0.6.0", "description": "What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise." },
+              { "name": "hold", "type": "string", "since": "unreleased", "description": "What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it)." },
               { "name": "label", "type": "string", "since": "0.9.0", "description": "A short word beside the icon on tablets and in a browser (\"Auto lights\"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one." }
             ]
           },
@@ -344,7 +348,8 @@
             { "entity": "input_boolean.auto_lights", "color": "light", "icon_on": "mdi:lightbulb-auto", "icon_off": "mdi:lightbulb-auto-outline" },
             { "entity": "automation.night_alert", "name": "Night alert", "off_warn": true, "confirm": true },
             "|",
-            { "entity": "input_boolean.auto_climate", "label": "Auto climate" }
+            { "entity": "input_boolean.auto_climate", "label": "Auto climate", "hold": "heating" },
+            { "icon": "mdi:radiator", "label": "Heating", "tap": "heating" }
           ]
         },
         { "name": "camera", "type": "entity | false", "auto": "the first camera", "since": "0.4.0", "description": "The camera on Home; `false` = none.", "example": "camera.front_door" },
@@ -659,16 +664,18 @@
         { "name": "pills", "type": "boolean", "default": false, "since": "0.2.0", "description": "The status pills at the top, as on Home." },
         {
           "name": "chips", "type": "list | boolean", "since": "unreleased",
-          "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
+          "description": "Control chips under the title, as on Home: a list like `home.chips` (an entity, an object with the keys below, or a page shortcut `{ icon, label, tap: <page> }` with no entity; `'|'` starts a new group), `true` for Home's chips, `false` or nothing for none.",
           "item": { "keys": [
-            { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity." },
+            { "name": "entity", "type": "entity", "since": "unreleased", "description": "The entity. Leave it out for a shortcut chip that only opens a page (`tap: <page>`, with `icon:` / `label:`)." },
             { "name": "name", "type": "string", "since": "unreleased", "description": "Its name (in the confirm sheet)." },
+            { "name": "icon", "type": "icon", "since": "unreleased", "description": "Its icon (a shortcut chip's, or an entity chip's in both states unless `icon_on` / `icon_off` say otherwise)." },
             { "name": "icon_on", "type": "icon", "since": "unreleased", "description": "The icon while on." },
             { "name": "icon_off", "type": "icon", "since": "unreleased", "description": "The icon while off." },
-            { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour." },
+            { "name": "color", "type": "color", "since": "unreleased", "description": "A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit." },
             { "name": "confirm", "type": "boolean | string | object", "keys_ref": "confirm", "since": "unreleased", "description": "Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`)." },
             { "name": "off_warn", "type": "boolean", "since": "unreleased", "description": "Amber while off (something that should stay on)." },
-            { "name": "tap", "type": "string", "values": ["more-info"], "since": "unreleased", "description": "`more-info`: open the details instead of switching." },
+            { "name": "tap", "type": "string", "since": "unreleased", "description": "What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise." },
+            { "name": "hold", "type": "string", "since": "unreleased", "description": "What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it)." },
             { "name": "label", "type": "string", "since": "unreleased", "description": "A short word beside the icon on tablets and in a browser (\"Auto lights\"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one." }
           ] }
         },

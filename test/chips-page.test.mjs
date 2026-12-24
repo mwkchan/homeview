@@ -60,3 +60,57 @@ test('chips in the guest view: the house controls stay, as on Home', () => {
   p.hass = guestH;
   assert.equal(chipCount(p), 1, 'chips stay for guests, like Home\'s');
 });
+
+test('chipList: a shortcut chip needs no entity, but its tap must name a page', () => {
+  const chips = hv.chipList([{ icon: 'mdi:radiator', label: 'Heating', tap: 'heating' }, '|',
+    { icon: 'mdi:radiator', label: 'Nowhere' }, { label: 'Details', tap: 'more-info' }, 'lock.front_door']);
+  assert.deepEqual(chips.map((c) => c.entity || c.tap), ['heating', 'lock.front_door'],
+    'entity-less chips without a page to open are left out');
+  assert.equal(chips[1].gapBefore, true, "the gap moves to the next chip that shows");
+  assert.deepEqual(hv.chipLook(h, chips[0]), { cls: '', word: '' }, 'a shortcut is plain, not "not found"');
+  assert.equal(hv.chipLook(h, { tap: 'heating', color: 'climate' }).color, hv.HV_TONES.cool, 'color: lights it');
+});
+
+test('chipTap: tap: / hold: a page opens it (entity or not); the defaults stay', async () => {
+  const opened = [];
+  const node = { dispatchEvent: (e) => opened.push(e.detail?.entityId) };
+  const go = async (c, kind) => { history.pushed.length = 0; opened.length = 0; h._sent.length = 0;
+    await hv.chipTap(h, c, node, kind); return history.pushed.slice(); };
+  // an entity chip whose tap opens a page instead of switching; its hold is still the details
+  assert.deepEqual(await go({ entity: 'lock.front_door', tap: 'security' }), [['push', '/test-dash/security']]);
+  assert.deepEqual(h._sent, [], 'nothing switched');
+  assert.deepEqual(await go({ entity: 'lock.front_door', tap: 'security' }, 'hold'), []);
+  assert.deepEqual(opened, ['lock.front_door'], 'hold = details, as before');
+  // the other way round: tap switches, hold opens the page
+  assert.deepEqual(await go({ entity: 'switch.pump_a', hold: 'pond' }, 'hold'), [['push', '/test-dash/pond']]);
+  assert.deepEqual(await go({ entity: 'switch.pump_a', hold: 'pond' }), []);
+  assert.deepEqual(h._sent.map((s) => `${s.domain}.${s.service}`), ['homeassistant.toggle']);
+  // a shortcut chip: no entity at all; a leading / is another dashboard
+  assert.deepEqual(await go({ icon: 'mdi:radiator', label: 'Heating', tap: 'heating' }), [['push', '/test-dash/heating']]);
+  assert.deepEqual(await go({ tap: '/other-dash/heating' }), [['push', '/other-dash/heating']]);
+  assert.deepEqual(await go({ icon: 'mdi:radiator', tap: 'heating' }, 'hold'), [], 'its hold does nothing');
+  // a page named for the press wins over the alarm panel and the offline details
+  const alarmH = makeHass({ extra: { 'alarm_control_panel.house': { state: 'armed_away' } } });
+  history.pushed.length = 0;
+  await hv.chipTap(alarmH, { entity: 'alarm_control_panel.house', tap: 'security' }, node);
+  assert.deepEqual(history.pushed, [['push', '/test-dash/security']]);
+  assert.deepEqual(await go({ entity: 'switch.pump_b', tap: 'pond' }), [['push', '/test-dash/pond']],
+    'offline (pump_b is unavailable): the page still opens');
+  // more-info / none / toggle written out, and the old defaults
+  assert.deepEqual(await go({ entity: 'switch.pump_a', tap: 'more-info' }), []);
+  assert.deepEqual(opened, ['switch.pump_a']);
+  assert.deepEqual(await go({ entity: 'switch.pump_a', tap: 'none', hold: 'none' }), []);
+  assert.deepEqual(h._sent, []);
+  assert.deepEqual(await go({ entity: 'switch.pump_a', tap: 'more-info', hold: 'toggle' }, 'hold'), []);
+  assert.deepEqual(h._sent.map((s) => `${s.domain}.${s.service}`), ['homeassistant.toggle'], 'hold: toggle switches');
+});
+
+test('a shortcut chip renders beside entity chips, with its icon and label', () => {
+  const p = page({ page: 'home', path: 'home', order: ['home'],
+    options: { home: { chips: [{ icon: 'mdi:radiator', label: 'Heating', tap: 'heating' },
+      { entity: 'switch.pump_a', tap: 'pond' }] } } });
+  assert.equal(chipCount(p), 2);
+  assert.match(p._head.innerHTML, /data-i="mdi:radiator"/);
+  assert.match(p._head.innerHTML, />Heating<\/b>/);
+  assert.doesNotMatch(p._head.innerHTML, /aria-pressed/, 'neither tap switches, so neither is a toggle button');
+});

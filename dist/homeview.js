@@ -5870,8 +5870,10 @@ function entityPill(h, d) {
 /* ============================================================================================
  * Control chips under the Home title: icon only until something needs attention
  *   (garage open, door unlocked, water shut off, alarm triggered -> red with a word;
- *   arming / opening / closing -> pulse). Tap acts (alarm: its panel), hold = details.
- * home.chips: [entity | { entity, icon_on, icon_off, name, confirm, off_warn }] or false
+ *   arming / opening / closing -> pulse). Tap acts (alarm: its panel), hold = details —
+ *   unless tap: / hold: names a page to open instead (tap: heating), as on a tile or a
+ *   pill; a chip with no entity at all ({ icon, label, tap: heating }) is just that shortcut.
+ * home.chips: [entity | { entity, icon, icon_on, icon_off, name, confirm, off_warn, tap, hold }] or false
  * ========================================================================================== */
 
 /** Water off? valve: closed; a switch named "shut…" (a shut-off): on; any other water valve switch
@@ -5900,6 +5902,11 @@ function chipsAuto(h, m) {
 // the default), light (orange), climate (blue) or any CSS colour; off_warn: amber while off
 const CHIP_ON = { security: HV_TONES.ok, light: HV_TONES.on, climate: HV_TONES.cool };
 function chipLook(h, c) {
+  // a shortcut chip (no entity, tap: a page): plain, or lit in its color: when it names one
+  if (!c.entity) {
+    const col = ownVal(CHIP_ON, c.color) || cssColor(c.color, null);
+    return col ? { cls: 'on', word: '', color: col } : { cls: '', word: '' };
+  }
   const st = h.states[c.entity];
   if (!st) return { cls: 'na', word: '' };
   const d = domainOf(c.entity), s = st.state;
@@ -5931,15 +5938,17 @@ function chipLook(h, c) {
   return { cls: 'on', word: '', color: col };
 }
 
-/** home.chips as written: entities or { entity, label, … }; a '|' between two = a gap there, so the
- *  chips read as groups (security | modes). The chip after the gap carries it (gapBefore). */
+/** home.chips as written: entities, { entity, label, … }, or a shortcut with no entity
+ *  ({ icon, label, tap: <page> } — tap: must name the page, else it would do nothing and
+ *  is left out); a '|' between two = a gap there, so the chips read as groups
+ *  (security | modes). The chip after the gap carries it (gapBefore). */
 function chipList(list) {
   const out = [];
   let gap = false;
   for (const c of asList(list)) {
     if (c === '|') { gap = out.length > 0; continue; }
     const o = typeof c === 'string' ? { entity: c } : c;
-    if (!o || typeof o !== 'object' || !o.entity) continue;
+    if (!o || typeof o !== 'object' || (!o.entity && !pageLink(o.tap))) continue;
     out.push(gap ? { ...o, gapBefore: true } : o);
     gap = false;
   }
@@ -5958,12 +5967,22 @@ function pageChips(h, m, cfg, spec) {
   return chipList(spec);
 }
 
-async function chipTap(h, c, node) {
-  const st = h.states[c.entity];
+/** A chip pressed: kind 'tap' | 'hold'. tap: / hold: say what that press does, as on a tile
+ *  or a pill — more-info, toggle, none, or a page path to open (tap: heating; a leading /
+ *  is another dashboard). Nothing written: a tap switches it (the alarm opens its panel),
+ *  a hold opens its details. A page named for a press wins over those defaults — the alarm
+ *  chip can open a Security page, an offline device's chip its page — and needs no entity. */
+async function chipTap(h, c, node, kind = 'tap') {
+  const act = kind === 'hold' ? c.hold : c.tap;
+  if (act === 'none') return;
+  const link = pageLink(act);
+  if (link) { navigate(link); return; }
+  const st = c.entity ? h.states[c.entity] : null;
   if (!st) return;
   const d = domainOf(c.entity);
-  // the alarm: its panel; an offline device: its details (nothing to switch)
-  if (d === 'alarm_control_panel' || c.tap === 'more-info' || isOffline(st)) { moreInfo(node, c.entity); return; }
+  // the alarm: its panel; an offline device: its details (nothing to switch);
+  // a hold with nothing written, or more-info written for either press: the details
+  if (d === 'alarm_control_panel' || act === 'more-info' || (kind === 'hold' && act === undefined) || isOffline(st)) { moreInfo(node, c.entity); return; }
   // whether: the chip's own confirm (automatic lock / garage / valve chips: true = always; false = never),
   // else customize.<entity>.confirm; the words: the chip's own, else customize's when it asks now
   const turningOn = !isActive(st);
@@ -8271,7 +8290,7 @@ class HomeViewPage extends HTMLElement {
   _saveChipOrder(chips, order) {
     // a gap ('|') moves with the chip after it
     const list = order.map((i) => chips[Number(i)]).filter(Boolean)
-      .flatMap(({ gapBefore, ...c }, k) => { const e = Object.keys(c).length === 1 ? c.entity : c; return gapBefore && k ? ['|', e] : [e]; });
+      .flatMap(({ gapBefore, ...c }, k) => { const e = Object.keys(c).length === 1 && c.entity ? c.entity : c; return gapBefore && k ? ['|', e] : [e]; });
     return this._save((o) => { o.home = o.home || {}; o.home.chips = list; });
   }
 
@@ -8730,7 +8749,7 @@ class HomeViewPage extends HTMLElement {
     if (this._dragging) { this._headKey = null; return; }   // not under a finger mid-drag: after it
     const cfg = this._config.options || {};
     const m = this._model;
-    const chipAlarm = asList(page.chips).some((c) => domainOf(c.entity) === 'alarm_control_panel');
+    const chipAlarm = asList(page.chips).some((c) => c.entity && domainOf(c.entity) === 'alarm_control_panel');
     // phones: the status pills on Home only (as on a hand-made iPhone HomeView)
     // pills: [lights, { pill: energy, hold: energy-history }, { entity: sensor.pond_temp, name: Pond, hold: pond }]
     // status pills: Home only (custom pages with pills: true too), top right beside the title
@@ -8817,15 +8836,17 @@ class HomeViewPage extends HTMLElement {
     // phones: the chips and the people on one row (avatars right)
     const cprow = this._phone && chips.length && people.length;
     const chipsPeople = `${cprow ? '<div class="cprow">' : ''}${chips.length ? `<div class="chips">${chips.map((c, i) => {
-          const L = looks[i], st = h.states[c.entity];
-          const icon = (isActive(st) ? c.icon_on : c.icon_off) || c.icon || L.icon;
-          // a switch-like chip says whether it's on (aria-pressed); an offline one keeps its icon, badged
-          const pressed = st && TOGGLES.includes(domainOf(c.entity)) && !L.offline ? ` aria-pressed="${isActive(st)}"` : '';
+          const L = looks[i], st = c.entity ? h.states[c.entity] : null;
+          // a shortcut chip (no entity) shows its icon: (else a plain arrow); an entity chip its own
+          const icon = (isActive(st) ? c.icon_on : c.icon_off) || c.icon || L.icon || (c.entity ? null : 'mdi:arrow-right-circle-outline');
+          // a switch-like chip whose tap switches it says whether it's on (aria-pressed — not
+          // when tap: opens a page or the details instead); an offline one keeps its icon, badged
+          const pressed = st && TOGGLES.includes(domainOf(c.entity)) && !L.offline && (!c.tap || c.tap === 'toggle') ? ` aria-pressed="${isActive(st)}"` : '';
           // label: a short word on tablets ("Auto lights"), so a mode switch says what it is; the
           // chip's own word (Open, Offline …) takes its place while there is one
           const word = L.word ? `<b>${esc(L.word)}</b>` : c.label ? `<b class="cl">${esc(c.label)}</b>` : '';
-          return `<button class="chp ${L.cls}${L.offline ? ' offline' : ''}${L.busy ? ' busy' : ''}${c.gapBefore ? ' gap' : ''}${c.label && !L.word ? ' lbl' : ''}" data-chip="${i}"${L.color ? ` style="color:${esc(L.color)}"` : ''} title="${esc(c.name || c.label || st?.attributes?.friendly_name || c.entity)}"${pressed}>
-            <i data-e="${esc(c.entity)}"${icon ? ` data-i="${esc(icon)}"` : ''}></i>${L.offline ? OFFLINE_BADGE : ''}${word}</button>`;
+          return `<button class="chp ${L.cls}${L.offline ? ' offline' : ''}${L.busy ? ' busy' : ''}${c.gapBefore ? ' gap' : ''}${c.label && !L.word ? ' lbl' : ''}" data-chip="${i}"${L.color ? ` style="color:${esc(L.color)}"` : ''} title="${esc(c.name || c.label || st?.attributes?.friendly_name || c.entity || pageLink(c.tap) || '')}"${pressed}>
+            <i${c.entity ? ` data-e="${esc(c.entity)}"` : ''}${icon ? ` data-i="${esc(icon)}"` : ''}></i>${L.offline ? OFFLINE_BADGE : ''}${word}</button>`;
         }).join('')}</div>` : ''}
         ${people.length ? `<div class="people">${people.map((id) => {
           const st = h.states[id]; if (!st) return '';
@@ -8870,8 +8891,8 @@ class HomeViewPage extends HTMLElement {
     }
     if (!editing) head.querySelectorAll('[data-chip]').forEach((el) => {
       const c = chips[Number(el.dataset.chip)];
-      bindPress(el, () => { const p = chipTap(this._hass, c, this); if (p?.catch) p.catch((e) => console.warn('HomeView chip', e)); },
-        () => moreInfo(this, c.entity));
+      const press = (kind) => { const p = chipTap(this._hass, c, this, kind); if (p?.catch) p.catch((e) => console.warn('HomeView chip', e)); };
+      bindPress(el, () => press('tap'), () => press('hold'));
     });
     head.querySelector('[data-upd]')?.addEventListener('click', (ev) => this._updSheet(ev.currentTarget.dataset.upd, updOn, stale));
     head.querySelectorAll('[data-nav-to]').forEach((el) => el.addEventListener('click', () => navigate(el.dataset.navTo)));

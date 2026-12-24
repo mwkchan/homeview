@@ -215,18 +215,20 @@ strategy:
     light_rooms: [living_room, kitchen]   # Rooms with a Lights tile on Home (tap = all on / off, hold = the
                                           # room) (default: the two main rooms with lights)
     max_light_rooms: 2            # How many Lights tiles HomeView picks by itself
-    chips:                        # Round control chips under the title: an entity, or an object with the keys
-                                  # below; '|' between two starts a new group (a gap before the next chip);
-                                  # false = none. Drag them in edit mode to reorder (default: the alarm,
-                                  # garage doors and gates, locks and a water shut-off valve)
+    chips:                        # Round control chips under the title: an entity, an object with the keys
+                                  # below, or a page shortcut { icon, label, tap: <page> } with no entity; '|'
+                                  # between two starts a new group (a gap before the next chip); false = none.
+                                  # Drag them in edit mode to reorder (default: the alarm, garage doors and
+                                  # gates, locks and a water shut-off valve)
       - alarm_control_panel.house
-      - entity: cover.garage_door   # The entity
+      - entity: cover.garage_door   # The entity. Leave it out for a shortcut chip that only opens a page
+                                    # (tap: <page>, with icon: / label:)
         confirm: true             # Ask first (locks, garage doors and the water valve always do): true,
                                   # turn_on / turn_off, your question, or { text, only, action } (see
                                   # customize.<entity>.confirm)
       - entity: input_boolean.auto_lights
         color: light              # A switch's colour while on: security (green), light (orange), climate
-                                  # (blue) or a CSS colour (default: security)
+                                  # (blue) or a CSS colour. A shortcut chip's colour, lit (default: security)
         icon_on: mdi:lightbulb-auto   # The icon while on
         icon_off: mdi:lightbulb-auto-outline   # The icon while off
       - entity: automation.night_alert
@@ -238,6 +240,15 @@ strategy:
         label: Auto climate       # A short word beside the icon on tablets and in a browser ("Auto lights"),
                                   # so a mode switch says what it is; phones show the icon only. The chip's
                                   # own word (Open, Offline …) takes its place while there is one
+        hold: heating             # What a hold does: more-info (the default), toggle (switch it on a hold),
+                                  # none, or a page path to open (hold: heating — a tap still switches it)
+      - icon: mdi:radiator        # Its icon (a shortcut chip's, or an entity chip's in both states unless
+                                  # icon_on / icon_off say otherwise)
+        label: Heating
+        tap: heating              # What a tap does: more-info (the details instead of switching), toggle,
+                                  # none, or a page path to open (tap: heating; a leading / is another
+                                  # dashboard) — as on a tile or a pill. A hold still opens the details unless
+                                  # hold: says otherwise
     camera: camera.front_door     # The camera on Home; false = none (default: the first camera)
     air: true                     # The air-quality tile, when there's an AQI, PM2.5, CO₂ or VOC sensor
     rooms: false                  # Room tiles on Home (they're on Living and each room's page)

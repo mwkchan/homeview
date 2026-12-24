@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **A chip can open a page:** a control chip's `tap:` / `hold:` now say what that press does,
+  as on a tile or a pill — `more-info`, `toggle`, `none`, or a page path (`tap: heating`; a
+  leading `/` is another dashboard). So the alarm chip can open a Security page instead of
+  its panel (a hold still opens the details), or a switch chip can switch on a tap and open
+  its page on a hold. And a chip needs no entity at all to be a shortcut:
+  `{ icon: mdi:radiator, label: Heating, tap: heating }`, with `color:` to light it. Nothing
+  written, a chip works as before. (`icon:` on an entity chip — its icon in both states —
+  is now in the key tables too; it already worked.)
+
 - **Hide a weather tile's date and time:** `date_time: false` on a `{ type: weather }` tile
   takes the big layout's time and date row away (Home's place row too — it is the same row),
   for a page that already shows the time; the temperature, condition and weather line centre

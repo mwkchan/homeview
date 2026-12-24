@@ -76,7 +76,7 @@ function installStubs() {
 const EXPORTS = ['HV_VERSION', 'buildModel', 'R', 'PILLS', 'PAGES', 'userTile', 'userSections', 'oddTiles', 'customPages', 'expandVars',
   'missingEntities', 'pageAlerts', 'primitiveNotes', 'applyEdits', 'diffOptions', 'loadEdits', 'saveStrategy', 'settingsDraft', 'newerVer', 'parseSize',
   'cached', 'energyPower', 'joinWeekends', 'stateText', 'comfortOf', 'palette', 'TEXT_TONES', 'ROOM_HUES', 'COLOR_HUES', 'chipsAuto',
-  'chipLook', 'chipList', 'pageChips', 'phoneFavorites', 'isOffline', 'USER_TILE_TYPES', 'HomeViewTile', 'HomeViewPage', 'HomeViewStrategy', 'desktopTablet',
+  'chipLook', 'chipList', 'chipTap', 'pageChips', 'phoneFavorites', 'isOffline', 'USER_TILE_TYPES', 'HomeViewTile', 'HomeViewPage', 'HomeViewStrategy', 'desktopTablet',
   'layoutHeight', 'hvConfirm', 'pairLoad', 'gridState', 'outageOpts', 'readLabels', 'findLabel', 'hasLabel', 'isNight', 'isDark', 'startPage',
   'nightPalette', 'TOGGLES', 'HV_TONES', 'swipeStep', 'ownsSideways', 'cardHass', 'HA_VARS', 'haTokens', 'haPrimary', 'navigate', 'PAGE_CSS',
   'fmt', 'fmtKw', 'calendarDays', 'calendarSheetHtml', 'calendarColors', 'openCalendar', 'filterEvents', 'getEvents', 'flowCardConfig',

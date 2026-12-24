@@ -413,15 +413,17 @@ the main README (All options).
 | `subview` | boolean | `false` | 0.8.8 | Not in the page bar or the swipe order: opened by a hold (or tap) that names it, with a ✕ that goes back. |
 | `admin_only` | boolean | `false` | 0.8.8 | Only for viewers who see every page: admins (unless `access` gives them a list) and logins with `access: all`. |
 | `pills` | boolean | `false` | 0.2.0 | The status pills at the top, as on Home. |
-| `chips` | list, boolean | — | next | Control chips under the title, as on Home: a list like `home.chips` (an entity, or an object with the keys below; `'\|'` starts a new group), `true` for Home's chips, `false` or nothing for none. |
-| `chips[].entity` | entity | — | next | The entity. |
+| `chips` | list, boolean | — | next | Control chips under the title, as on Home: a list like `home.chips` (an entity, an object with the keys below, or a page shortcut `{ icon, label, tap: <page> }` with no entity; `'\|'` starts a new group), `true` for Home's chips, `false` or nothing for none. |
+| `chips[].entity` | entity | — | next | The entity. Leave it out for a shortcut chip that only opens a page (`tap: <page>`, with `icon:` / `label:`). |
 | `chips[].name` | string | — | next | Its name (in the confirm sheet). |
+| `chips[].icon` | icon | — | next | Its icon (a shortcut chip's, or an entity chip's in both states unless `icon_on` / `icon_off` say otherwise). |
 | `chips[].icon_on` | icon | — | next | The icon while on. |
 | `chips[].icon_off` | icon | — | next | The icon while off. |
-| `chips[].color` | color | — | next | A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. |
+| `chips[].color` | color | — | next | A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit. |
 | `chips[].confirm` | boolean, string, { text, only, action } | — | next | Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`). |
 | `chips[].off_warn` | boolean | — | next | Amber while off (something that should stay on). |
-| `chips[].tap` | `more-info` | — | next | `more-info`: open the details instead of switching. |
+| `chips[].tap` | string | — | next | What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise. |
+| `chips[].hold` | string | — | next | What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it). |
 | `chips[].label` | string | — | next | A short word beside the icon on tablets and in a browser ("Auto lights"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one. |
 | `pill` | boolean, object | — | 0.8.9 | A pill on Home, for everyone who gets the page: tap = this page, hold = the entity's details. `true` = the page's title and icon. |
 | `pill.entity` | entity | — | 0.8.9 | The entity whose state it shows. |
