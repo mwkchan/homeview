@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Hide a weather tile's date and time:** `date_time: false` on a `{ type: weather }` tile
+  takes the big layout's time and date row away (Home's place row too — it is the same row),
+  for a page that already shows the time; the temperature, condition and weather line centre
+  as a group. The small layout never showed them.
+
 - **Force a weather tile big or small:** a `{ type: weather }` tile picks its layout by height
   (2 cells or more is the big one), so a fractional `2x1.5` got the small one. `big: true`
   forces the big layout at any height (it scales into a 1.25-high tile, shrinking a little

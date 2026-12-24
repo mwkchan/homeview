@@ -3351,7 +3351,10 @@ R.weather = {
         <div class="sb wxs">${short || esc(st.attributes.friendly_name)}</div></div></div>`;
     }
     // place: true (Home, whose header has the date and whose clock has the time): the place instead
-    // of the time and date
+    // of the time and date. date_time: false takes that whole top row away (the place too — it is
+    // the same row), for a page that already shows the time; a non-boolean is ignored
+    // (primitiveNotes tells admins). Without the row the rest centres as a group (below)
+    const showTop = s.date_time !== false;
     const foot = weatherFoot(g);
     // forced big under 1.5 cells high: the rows' widths (6cqi, padding %) would overflow the
     // height, so cap them by height too, in two steps so a 1.25-high tile keeps nearly the
@@ -3366,8 +3369,8 @@ R.weather = {
     const top = s.place ? `<span style="font-weight:650;font-size:${line};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.config.location_name || st.attributes.friendly_name || '')}</span>`
       : `<span style="font-weight:650;font-size:${line}">${esc(timeFmt(now, h))}</span>
         <span class="sb" style="margin:0${fit ? ';font-size:min(clamp(10.5px,7cqi,15px),8cqh)' : ''}">${esc(zDate(now, h, { weekday: 'long', month: 'short', day: 'numeric' }))}</span>`;
-    return `<div class="t" style="justify-content:space-between;padding:${fit ? '4cqh 6% 3.5cqh' : '6% 6% 5%'}">
-      <div style="display:flex;justify-content:space-between;width:100%;align-items:baseline">${top}</div>
+    return `<div class="t" style="${showTop ? 'justify-content:space-between' : 'justify-content:center;gap:3cqh'};padding:${fit ? '4cqh 6% 3.5cqh' : '6% 6% 5%'}">${showTop ? `
+      <div style="display:flex;justify-content:space-between;width:100%;align-items:baseline">${top}</div>` : ''}
       <div style="font-weight:700;font-size:min(${fit ? fit.temp : 42}cqh, 30cqi);line-height:1;letter-spacing:-.04em">${fmt(st.attributes.temperature, 0)}°</div>
       <div style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:${line}"><span class="ic" style="--mdc-icon-size:1.4em;color:inherit"><i data-i="${icon}"></i></span>${esc(cond)}</div>
       ${foot.html ? `<div class="wxf" style="width:100%;border-top:1px solid var(--hv-line);padding-top:${fit ? '2.5cqh' : '4%'};font-weight:600;font-size:${fit ? `min(clamp(12px,${wxFit(foot.em, 86, 5)}cqi,19px),${fit.foot}cqh)` : `clamp(12px,${wxFit(foot.em, 86, 5)}cqi,19px)`}">${foot.html}</div>` : ''}</div>`;
@@ -6530,6 +6533,7 @@ function primitiveNotes(h, cfg, sections) {
       if (t.size !== undefined && sizeRounded(t.size)) out.push(`${where}: size: ${JSON.stringify(t.size)} rounds to the nearest quarter cell`);
       if (t.phone_size !== undefined && sizeRounded(t.phone_size)) out.push(`${where}: phone_size: ${JSON.stringify(t.phone_size)} rounds to the nearest quarter cell`);
       if (t.big !== undefined && typeof t.big !== 'boolean') out.push(`${where}: big: ${JSON.stringify(t.big)} isn't true or false (a weather tile's big layout; without it, height decides)`);
+      if (t.date_time !== undefined && typeof t.date_time !== 'boolean') out.push(`${where}: date_time: ${JSON.stringify(t.date_time)} isn't true or false (false hides a weather tile's time and date row)`);
       add(where, accentNotes(t.accent));
     }
   });

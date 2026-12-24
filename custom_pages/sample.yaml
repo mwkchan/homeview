@@ -50,7 +50,8 @@ sections:
       - { type: clock, bare: true, size: 2x2.5 }        # bare: no tile chrome, the board's look;
                                                         # sizes may be fractional (quarter cells)
       - { type: weather, size: 2x1.25, big: true }      # your weather entity is found by itself;
-                                                        # big: forces the big layout at any height
+                                                        # big: forces the big layout at any height;
+                                                        # date_time: false hides its time/date row
       - { type: slideshow, size: 3x2 }                  # a photo tile of your own
       - { type: weather_animation, size: 3x2 }          # just the sky, no words or numbers
       - { type: next_event, size: 2x1 }

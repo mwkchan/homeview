@@ -329,7 +329,7 @@ or too short there. `tap: more-info` makes a tap open the details instead of tog
 board's look and its orange accent; `accent:` on the tile or the page names another), and on a
 weather tile `big: true` / `big: false` forces the big or the small layout instead of letting
 the height decide (the big one scales into a 1.25-high tile: `{ type: weather, size: 2x1.25,
-big: true }`).
+big: true }`), and `date_time: false` takes the big layout's time and date row away.
 
 **Shaping a whole page.** A custom page (or a built-in page under `pages_config.<page>`) can
 carry Home's control chips (`chips: true`, or your own list), drop its date / title block

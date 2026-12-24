@@ -240,3 +240,35 @@ test('big: forces the weather layout; without it, height decides (2 or more is b
   p._phonePage(h, {}, page);
   assert.deepEqual(page.sections[0].tiles.map((x) => [!!x.compact, x.phoneSpan]), [[false, undefined], [true, [2, 2]]]);
 });
+
+test('date_time: false hides the big layout\'s time and date row; without it, unchanged', () => {
+  const h = makeHass({ extra: { 'weather.home': { state: 'partlycloudy', attributes: { temperature: 63, temperature_unit: '°F', humidity: 68 } } } });
+  seed('weather.home', [day({ datetime: new Date().toISOString() })]);
+  const topRow = /align-items:baseline/;   // only the time/date (or place) row is baseline-aligned
+  // default and explicit true: the row stands, byte for byte the same markup
+  const usual = draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2] });
+  assert.match(usual, topRow);
+  assert.match(usual, /justify-content:space-between/);
+  assert.equal(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2], date_time: true }), usual);
+  // hidden at every big height, the rest centred as a group instead of spread out
+  for (const spec of [{ size: [2, 2] }, { size: [2, 1.5], big: true }, { size: [2, 1.25], big: true }]) {
+    const html = draw(h, { kind: 'weather', entity: 'weather.home', date_time: false, ...spec });
+    assert.doesNotMatch(html, topRow);
+    assert.match(html, /justify-content:center;gap:3cqh/);
+    assert.match(html, /63°/);   // temperature, condition and the weather line stay
+    assert.match(html, /Partly cloudy/);
+  }
+  // Home's place row is the same row: it goes too
+  assert.match(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2], place: true }), />Home</);
+  assert.doesNotMatch(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2], place: true, date_time: false }), />Home</);
+  // the small layout never had the row: untouched either way
+  assert.equal(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1], date_time: false }),
+    draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 1] }));
+  // a non-boolean is ignored (the row stands) and noted for admins
+  assert.match(draw(h, { kind: 'weather', entity: 'weather.home', size: [2, 2], date_time: 'no' }), topRow);
+  assert.match(hv.primitiveNotes(h, {}, [{ tiles: [{ type: 'weather', date_time: 'no' }] }])[0], /date_time: "no" isn't true or false/);
+  assert.deepEqual(hv.primitiveNotes(h, {}, [{ tiles: [{ type: 'weather', date_time: false }] }]), []);
+  // the YAML key reaches the spec
+  const m = hv.buildModel(h, {});
+  assert.equal(hv.userTile({ type: 'weather', date_time: false }, h, m).date_time, false);
+});

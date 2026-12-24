@@ -52,7 +52,7 @@ tables in the [configuration reference](docs/configuration.md#all-options) and
 | **Bare tiles**: date, clock, forecast and agenda in the Widgets board's look (its orange accent included), any other tile or card transparent | `{ type: clock, bare: true }` · `accent: orange` (or a colour / hue, or `false`) |
 | A **slideshow tile** of your own, anywhere | `{ type: slideshow, size: 3x2 }` |
 | **Fractional tile sizes**, to the quarter cell | `{ type: date, size: 2x2.5 }` · `{ type: weather, size: 2x1.25, big: true }` |
-| A **weather tile, forced big or small** (the big layout scales into a 1.25-high tile) | `{ type: weather, big: true }` |
+| A **weather tile, forced big or small** (the big layout scales into a 1.25-high tile; `date_time: false` hides its time/date row) | `{ type: weather, big: true }` |
 | **One card, the whole page**: a Lovelace card edge to edge, no header, background or border | `card: { type: custom:cielo-weather-card, entity: weather.home }` — see [`custom_pages/weather-card.yaml`](custom_pages/weather-card.yaml) |
 | A **weather animation tile** — just the sky, no words or numbers — and the same sky blurred behind a page | `{ type: weather_animation, size: 3x2 }` · `background: { weather_aura: true }` |
 

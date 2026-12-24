@@ -163,7 +163,8 @@ is half of it, so `full x 3` is the full width and 3 rows tall. Sizes shrink to 
 `bare: true` takes a tile's background and border away (date, clock, forecast and agenda get
 the Widgets board's look, orange accent included; `accent:` on the tile or page changes it),
 and a weather tile takes `big: true` / `big: false` to force its big or small layout — the big
-one scales into a 1.25-high tile (`{ type: weather, size: 2x1.25, big: true }`).
+one scales into a 1.25-high tile (`{ type: weather, size: 2x1.25, big: true }`) — and
+`date_time: false` to drop that layout's time and date row.
 
 `phone_size` sets a tile's size on phones yourself: 2 columns, rows of 64 px. For example,
 `phone_size: 2x5` gives a graph the full width and 320 px. Without it, HomeView works the size
@@ -519,6 +520,7 @@ the main README (All options).
 | `slideshow_thumbnail` | slideshow | string | — | next | A smaller copy to try first, e.g. `{dir}/.@__thumb/s800{name}` on a QNAP NAS; without it, the Widgets setting. |
 | `animation` | weather_animation | boolean | `true` | next | `false` = a still sky (it still follows the condition and the sun). Reduced motion is always still. |
 | `big` | weather | boolean | height 2 or more | next | The weather tile's layout: `true` = the big one (huge temperature, condition, the weather line) at any height, e.g. on a `2x1.25` (the big layout scales to fit); `false` = the small one-line tile even at height 2 or more. Without it, height decides. On a phone `true` keeps the big layout and `false` takes the phone's one line. |
+| `date_time` | weather | boolean | `true` | next | `false` = no time and date row on the weather tile's big layout (the place row on Home's tile goes too — it is the same row); the temperature, condition and weather line centre as a group. The small layout never shows them. |
 | `show_when` | any | entity, condition, list of conditions, boolean | — | 0.9.0 | Show the tile only while this condition holds, live: an entity (while it's on), `{ entity, state / state_not }`, `{ entity, above / below }`, `{ user: [...] }`, `{ admin: true }`, `and:` / `or:` / `not:` (a list = all of them), or Home Assistant's own `condition:` shapes (keys: [A condition](#a-condition-show_when)). Edit mode shows the hidden ones faded. |
 
 ### A condition (show_when)
