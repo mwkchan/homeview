@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A chip can colour by state:** `ok:` / `alert:` on a control chip name the states that turn
+  it green / filled red (as `alert:` on a pill), for an entity that is never "on" — a tariff
+  sensor, green off-peak and red at peak: `{ entity: sensor.off_peak, ok: [Off-Peak],
+  alert: [Peak], tap: charge }`. Icon only, no word; offline still shows amber "Offline".
+
 - **`pane: true` on a tile:** the Widgets board's clear-glass pane — the shade a `bare:`
   forecast or agenda sits on — for any tile, so a card or a weather tile beside a bare
   agenda matches it instead of sitting on the lighter tile glass. In classic style there

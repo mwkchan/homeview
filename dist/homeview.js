@@ -5874,7 +5874,9 @@ function entityPill(h, d) {
  *   arming / opening / closing -> pulse). Tap acts (alarm: its panel), hold = details —
  *   unless tap: / hold: names a page to open instead (tap: heating), as on a tile or a
  *   pill; a chip with no entity at all ({ icon, label, tap: heating }) is just that shortcut.
- * home.chips: [entity | { entity, icon, icon_on, icon_off, name, confirm, off_warn, tap, hold }] or false
+ * home.chips: [entity | { entity, icon, icon_on, icon_off, name, confirm, off_warn, ok, alert,
+ *   tap, hold }] or false; ok: / alert: name the states that colour it green / filled red
+ *   (a sensor that is never "on": a tariff chip green off-peak, red at peak), icon only
  * ========================================================================================== */
 
 /** Water off? valve: closed; a switch named "shut…" (a shut-off): on; any other water valve switch
@@ -5913,6 +5915,10 @@ function chipLook(h, c) {
   const d = domainOf(c.entity), s = st.state;
   const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
   if (isOffline(st)) return { cls: 'warn', word: 'Offline', offline: true };   // its own icon, the amber badge, the word
+  // ok: / alert: the states that colour it, for an entity the rules below never light (a
+  // sensor): alert filled red as on a pill, ok green; named states win over the domain rules
+  if (asList(c.alert).map(String).includes(s)) return { cls: 'alert', word: '' };
+  if (asList(c.ok).map(String).includes(s)) return { cls: 'ok', word: '' };
   if (d === 'alarm_control_panel') {
     if (s === 'triggered') return { cls: 'alert', word: 'Triggered', busy: true };
     if (['arming', 'pending', 'disarming'].includes(s)) return { cls: 'warn', busy: true, word: cap(s) };

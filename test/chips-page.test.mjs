@@ -114,3 +114,18 @@ test('a shortcut chip renders beside entity chips, with its icon and label', () 
   assert.match(p._head.innerHTML, />Heating<\/b>/);
   assert.doesNotMatch(p._head.innerHTML, /aria-pressed/, 'neither tap switches, so neither is a toggle button');
 });
+
+test('chipLook: ok: / alert: colour a chip by state (a sensor that is never "on")', () => {
+  const tariff = (state) => makeHass({ extra: { 'sensor.off_peak': { state } } });
+  const chip = { entity: 'sensor.off_peak', icon: 'mdi:lightning-bolt', tap: 'charge',
+    ok: ['Off-Peak'], alert: ['Peak'] };
+  assert.deepEqual(hv.chipLook(tariff('Off-Peak'), chip), { cls: 'ok', word: '' }, 'green off-peak');
+  assert.deepEqual(hv.chipLook(tariff('Peak'), chip), { cls: 'alert', word: '' }, 'filled red at peak, no word');
+  assert.deepEqual(hv.chipLook(tariff('Shoulder'), chip), { cls: '', word: '' }, 'another state: plain, as before');
+  assert.equal(hv.chipLook(tariff('unavailable'), chip).word, 'Offline', 'offline still amber, never green/red');
+  // a single state need not be a list, and named states win over the domain rules
+  assert.equal(hv.chipLook(tariff('Peak'), { ...chip, alert: 'Peak' }).cls, 'alert');
+  assert.equal(hv.chipLook(h, { entity: 'lock.front_door', alert: ['locked'] }).cls, 'alert',
+    'a named state wins over locked = green');
+  assert.equal(hv.chipLook(h, { entity: 'switch.pump_a' }).cls, 'on', 'no ok/alert: as before');
+});

@@ -47,7 +47,7 @@ tables in the [configuration reference](docs/configuration.md#all-options) and
 | Addition | One line of YAML |
 |---|---|
 | A **photo-aura background** for any page: the Widgets slideshow's photo, blurred under a veil, behind the whole page (or a fixed `image:`) | `background: { photo_aura: true }` |
-| **Control chips** on your own pages, as on Home — and a chip can open a page, or be a page shortcut with no entity at all | `chips: true` — Home's chips, or your own list · `{ entity: lock.front_door, tap: security }` · `{ icon: mdi:radiator, label: Heating, tap: heating }` |
+| **Control chips** on your own pages, as on Home — a chip can open a page, be a page shortcut with no entity at all, or colour by state (`ok:` green, `alert:` filled red, for a sensor that is never "on") | `chips: true` — Home's chips, or your own list · `{ entity: lock.front_door, tap: security }` · `{ icon: mdi:radiator, label: Heating, tap: heating }` · `{ entity: sensor.off_peak, ok: [Off-Peak], alert: [Peak], tap: charge }` |
 | **No header, or half of one**: build your own Widgets page from tiles, or keep just the title (or just the date) | `header: false` (or `none`) · `header: title` · `header: date` — see [`custom_pages/my-widgets.yaml`](custom_pages/my-widgets.yaml) |
 | **Bare tiles**: date, clock, forecast and agenda in the Widgets board's look (its orange accent included), any other tile or card transparent; `pane: true` puts any tile on the board's clear-glass pane (the bare forecast/agenda shade) | `{ type: clock, bare: true }` · `{ card: {…}, pane: true }` · `accent: orange` (or a colour / hue, or `false`) |
 | A **slideshow tile** of your own, anywhere | `{ type: slideshow, size: 3x2 }` |

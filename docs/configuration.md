@@ -480,6 +480,8 @@ key](../custom_pages/README.md#every-key).
 | `pages_config.<page>.chips[].color` | color | — | next | A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit. |
 | `pages_config.<page>.chips[].confirm` | boolean, string, { text, only, action } | — | next | Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`). |
 | `pages_config.<page>.chips[].off_warn` | boolean | — | next | Amber while off (something that should stay on). |
+| `pages_config.<page>.chips[].ok` | string, string list | — | next | States that turn it green — for an entity that is never "on", such as a sensor (`ok: [Off-Peak]`). Icon only, no word. |
+| `pages_config.<page>.chips[].alert` | string, string list | — | next | States that turn it filled red, as on a pill (`alert: [Peak]`). Icon only, no word. |
 | `pages_config.<page>.chips[].tap` | string | — | next | What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise. |
 | `pages_config.<page>.chips[].hold` | string | — | next | What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it). |
 | `pages_config.<page>.chips[].label` | string | — | next | A short word beside the icon on tablets and in a browser ("Auto lights"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one. |
@@ -581,6 +583,8 @@ key](../custom_pages/README.md#every-key).
 | `home.chips[].color` | color | `security` | 0.8.8 | A switch's colour while on: `security` (green), `light` (orange), `climate` (blue) or a CSS colour. A shortcut chip's colour, lit. |
 | `home.chips[].confirm` | boolean, string, { text, only, action } | — | 0.6.0 | Ask first (locks, garage doors and the water valve always do): `true`, `turn_on` / `turn_off`, your question, or `{ text, only, action }` (see `customize.<entity>.confirm`). |
 | `home.chips[].off_warn` | boolean | — | 0.6.0 | Amber while off (something that should stay on). |
+| `home.chips[].ok` | string, string list | — | next | States that turn it green — for an entity that is never "on", such as a sensor (`ok: [Off-Peak]`). Icon only, no word. |
+| `home.chips[].alert` | string, string list | — | next | States that turn it filled red, as on a pill (`alert: [Peak]`). Icon only, no word. |
 | `home.chips[].tap` | string | — | 0.6.0 | What a tap does: `more-info` (the details instead of switching), `toggle`, `none`, or a page path to open (`tap: heating`; a leading `/` is another dashboard) — as on a tile or a pill. A hold still opens the details unless `hold:` says otherwise. |
 | `home.chips[].hold` | string | — | next | What a hold does: `more-info` (the default), `toggle` (switch it on a hold), `none`, or a page path to open (`hold: heating` — a tap still switches it). |
 | `home.chips[].label` | string | — | 0.9.0 | A short word beside the icon on tablets and in a browser ("Auto lights"), so a mode switch says what it is; phones show the icon only. The chip's own word (Open, Offline …) takes its place while there is one. |
@@ -844,7 +848,9 @@ One colour code on every page — chips, status pills, tiles and their sheets:
 
 A chip for a switch (auto-lights, a security automation) is grey while off and coloured while on.
 It's green by default, or `color: light` / `climate` / a CSS colour. `off_warn: true` makes it
-amber while it's off. `label: Auto lights` puts a word beside its icon on tablets, so a mode switch
+amber while it's off. A chip for an entity that is never "on" — a sensor — colours by state
+instead: `ok: [Off-Peak]` turns it green in those states, `alert: [Peak]` filled red, as on a
+pill (icon only, no word). `label: Auto lights` puts a word beside its icon on tablets, so a mode switch
 says what it is; a `'|'` in `home.chips` starts a new group (security, then modes).
 
 **Your own colours** (`color`, `color_on` / `color_off`, a chip's `color`, the screensaver's `color`): the
@@ -866,7 +872,8 @@ two can't be confused, and anything offline carries a small amber "!" badge as w
 **Control chips** (Home): icon only until something needs attention — garage open, door
 unlocked, water shut off, alarm triggered turn red with a word; arming, opening and closing
 pulse; `off_warn` makes a chip amber while it's off. Tap acts (with `confirm`, asks first; the
-alarm opens its panel), hold opens the details. Either press can open a page instead, as on a
+alarm opens its panel), hold opens the details; `ok:` / `alert:` name the states that colour
+it green / filled red (a tariff sensor, green off-peak and red at peak). Either press can open a page instead, as on a
 tile or a pill: `tap: heating` (a page path; a leading `/` is another dashboard) or
 `hold: heating` (a tap still switches it) — `tap: more-info`, `toggle` and `none` say the
 other things a press can do. A chip needs no entity at all to be a shortcut:
