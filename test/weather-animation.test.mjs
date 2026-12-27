@@ -63,27 +63,76 @@ test('weather scene: day, night, twilight and the sun\'s place', () => {
   assert.equal(hv.weatherScene('rainy', { state: 'below_horizon', attributes: {} }, 60).day, false);
 });
 
-test('moon phase: computed from the synodic month, lit side by hemisphere', () => {
-  const synodic = 29.530588853 * 864e5, epoch = Date.UTC(2000, 0, 6, 18, 14);   // a new moon
-  const at = (cycles) => hv.moonPhase(epoch + cycles * synodic);
-  assert.ok(at(0).illum < 0.001 && at(0).waxing, 'new: dark, about to wax');
-  assert.ok(Math.abs(at(0.25).illum - 0.5) < 0.001 && at(0.25).waxing, 'first quarter: half lit, waxing');
-  assert.ok(at(0.5).illum > 0.999, 'full: all lit');
-  assert.ok(Math.abs(at(0.75).illum - 0.5) < 0.001 && !at(0.75).waxing, 'last quarter: half lit, waning');
-  assert.ok(at(0.125).illum > 0.1 && at(0.125).illum < 0.2, 'waxing crescent');
-  assert.ok(at(0.375).illum > 0.8 && at(0.375).illum < 0.9, 'waxing gibbous');
-  assert.ok(at(-0.25).phase > 0.74 && at(-0.25).phase < 0.76, 'before the epoch wraps round');
+test('moon phase: from its elongation from the sun, lit side by hemisphere', () => {
   // against the almanac: new 2025-01-29, full 2025-02-12, and Christmas Eve 2026 just past full
-  assert.ok(hv.moonPhase(Date.UTC(2025, 0, 29, 12, 36)).illum < 0.01, 'a real new moon');
-  assert.ok(hv.moonPhase(Date.UTC(2025, 1, 12, 13, 53)).illum > 0.99, 'a real full moon');
+  const newMoon = hv.moonPhase(Date.UTC(2025, 0, 29, 12, 36));
+  assert.ok(newMoon.illum < 0.01 && newMoon.phase < 0.01, 'a real new moon: dark, with the sun');
+  const fullMoon = hv.moonPhase(Date.UTC(2025, 1, 12, 13, 53));
+  assert.ok(fullMoon.illum > 0.99 && Math.abs(fullMoon.phase - 0.5) < 0.01, 'a real full moon: opposite the sun');
   const eve = hv.moonPhase(Date.UTC(2026, 11, 24, 22, 0));
   assert.ok(eve.illum > 0.98 && !eve.waxing, '2026-12-24: a waning gibbous, near full');
+  // a week either side of new: crescents, waxing before full and waning after it
+  const waxing = hv.moonPhase(Date.UTC(2025, 1, 5, 12, 0));
+  assert.ok(waxing.waxing && waxing.illum > 0.4 && waxing.illum < 0.65, 'toward first quarter');
+  const waning = hv.moonPhase(Date.UTC(2025, 1, 20, 12, 0));
+  assert.ok(!waning.waxing && waning.illum > 0.35 && waning.illum < 0.6, 'toward last quarter');
   // the scene carries it, and the southern hemisphere lights the other side
-  const night = sun(-25, 350), t = epoch + 0.125 * synodic;
+  const night = sun(-25, 350), t = Date.UTC(2025, 1, 5, 12, 0);
   assert.equal(hv.weatherScene('clear-night', night, 60, t, 51.5).moon.south, false);
   assert.equal(hv.weatherScene('clear-night', night, 60, t, -33.9).moon.south, true);
   assert.equal(hv.weatherScene('clear-night', night, 60, t).moon.south, false, 'no latitude: northern');
-  assert.ok(Math.abs(hv.weatherScene('clear-night', night, 60, t, 51.5).moon.illum - at(0.125).illum) < 1e-9);
+  assert.ok(Math.abs(hv.weatherScene('clear-night', night, 60, t, 51.5).moon.illum - waxing.illum) < 1e-9);
+});
+
+test('moon position: rise, set and place beside the sun follow the astronomy', () => {
+  const london = [51.5, -0.12];
+  // London, 27 Dec 2026: moonset 10:28 in the WNW, moonrise 20:42 in the ENE (almanac times)
+  const setting = hv.moonPosition(Date.UTC(2026, 11, 27, 10, 28), ...london);
+  assert.ok(Math.abs(setting.elevation) < 0.3 && setting.azimuth > 285 && setting.azimuth < 300,
+    `setting on the horizon in the WNW (${setting.elevation.toFixed(2)}°, ${setting.azimuth.toFixed(0)}°)`);
+  const rising = hv.moonPosition(Date.UTC(2026, 11, 27, 20, 42), ...london);
+  assert.ok(Math.abs(rising.elevation) < 0.3 && rising.azimuth > 65 && rising.azimuth < 80,
+    `rising on the horizon in the ENE (${rising.elevation.toFixed(2)}°, ${rising.azimuth.toFixed(0)}°)`);
+  const midday = hv.moonPosition(Date.UTC(2026, 11, 27, 11, 37), ...london);
+  assert.ok(midday.elevation < -8, 'well below the horizon by late morning');
+  const midnight = hv.moonPosition(Date.UTC(2026, 11, 28, 0, 0), ...london);
+  assert.ok(midnight.elevation > 25 && midnight.azimuth > 100 && midnight.azimuth < 120,
+    'climbed into the ESE by midnight');
+  assert.equal(hv.moonPosition(Date.UTC(2026, 11, 27), 51.5), null, 'no longitude: no position');
+  assert.equal(hv.moonPosition(Date.UTC(2026, 11, 27), 999, 0), null, 'an impossible latitude: no position');
+
+  // in the scene: absent while down, low in the east at moonrise, crossing east to west
+  const down = hv.weatherScene('sunny', sun(14, 174), 697, Date.UTC(2026, 11, 27, 11, 37), ...london);
+  assert.equal(down.moon.up, false); assert.equal(down.moon.alpha, 0, 'no moon drawn while it is down');
+  assert.ok(down.sun.alpha > 0, 'the sun is up instead');
+  const rise = hv.weatherScene('clear-night', sun(-35, 300), 1242, Date.UTC(2026, 11, 27, 20, 42), ...london);
+  assert.ok(rise.moon.up && rise.moon.alpha > 0 && rise.moon.alpha < 0.6, 'fading in through the horizon');
+  assert.ok(rise.moon.x < 0.25 && rise.moon.y > 0.7, 'low in the east at moonrise');
+  assert.equal(rise.sun.alpha, 0, 'and no sun drawn at night');
+  const later = hv.weatherScene('clear-night', sun(-55, 330), 1380, Date.UTC(2026, 11, 27, 23, 0), ...london);
+  assert.ok(later.moon.x > rise.moon.x && later.moon.y < rise.moon.y, 'crossing toward the south and climbing');
+  assert.equal(later.moon.alpha, 1, 'plain once well up at night');
+
+  // both up together the next morning: sun low in the ESE, waning moon high in the WSW,
+  // pale against the daylight, bright limb turned back toward the sun (to the left)
+  const both = hv.weatherScene('sunny', sun(1, 128), 489, Date.UTC(2026, 11, 28, 8, 9), ...london);
+  assert.ok(both.sun.alpha > 0 && both.moon.alpha > 0, 'sun and moon drawn together');
+  assert.ok(both.moon.x > both.sun.x + 0.25 && both.moon.y < both.sun.y, 'the moon west of and above the sun');
+  assert.ok(both.moon.alpha < 1, 'pale against the bright sky');
+  assert.ok(Math.cos(both.moon.angle) < -0.9, 'bright limb facing the sun, not standing upright');
+  // and drawing that scene really puts two discs in the sky, the moon turned to the sun
+  const calls = [], grad = { addColorStop: () => {} };
+  const ctx = new Proxy({}, { get: (o, k) => (k === 'createLinearGradient' || k === 'createRadialGradient'
+    ? () => grad : (...a) => calls.push([k, ...a])), set: () => true });
+  hv.drawWeather(ctx, 600, 400, { ...both, cloud: 0, stars: false }, 0);
+  const discs = calls.filter((c) => c[0] === 'arc' && Math.abs(c[3] - 400 * 0.085) < 1e-9);
+  assert.ok(discs.length >= 3, 'sun disc, moon earthshine and lit limb');
+  assert.ok(calls.some((c) => c[0] === 'rotate'), 'the moon is turned toward the sun');
+
+  // the southern sky faces north: east is to the right, west to the left
+  const southSun = (az) => hv.weatherScene('sunny', sun(30, az), 720, Date.UTC(2026, 0, 1), -33.9, 151.2).sunX;
+  assert.ok(southSun(90) > 0.7 && Math.abs(southSun(0) - 0.5) < 0.01 && southSun(270) < 0.3,
+    'east right, north middle, west left');
 });
 
 test('drawWeather: the moon\'s terminator follows the phase', () => {

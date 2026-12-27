@@ -4984,11 +4984,12 @@ function backgroundNotes(bg) {
 }
 
 // ---- the weather animation ({ type: weather_animation }, background: { weather_aura: true }) ---
-// Just the sky, no words or numbers: a canvas gradient for the time of day with the sun or moon,
-// drifting clouds, rain, snow, hail, fog, stars and lightning for the condition. Everything is
-// placed from the clock (not accumulated), so a tile and a page's weather aura drawn at the same
-// moment show the same sky, and pausing costs nothing. Modest on purpose (a wall tablet):
-// capped particles, capped resolution, ~30 frames a second, still with reduced motion.
+// Just the sky, no words or numbers: a canvas gradient for the time of day with the sun and
+// moon where they really are, drifting clouds, rain, snow, hail, fog, stars and lightning for
+// the condition. Everything is placed from the clock (not accumulated), so a tile and a page's
+// weather aura drawn at the same moment show the same sky, and pausing costs nothing. Modest
+// on purpose (a wall tablet): capped particles, capped resolution, ~30 frames a second, still
+// with reduced motion.
 const WX_SCENES = {
   sunny: { cloud: 0.08 }, 'clear-night': { cloud: 0.08 }, partlycloudy: { cloud: 0.45 },
   cloudy: { cloud: 0.9 }, rainy: { cloud: 0.85, rain: 1 }, pouring: { cloud: 0.95, rain: 2 },
@@ -4998,21 +4999,109 @@ const WX_SCENES = {
   windy: { cloud: 0.35, wind: 1 }, 'windy-variant': { cloud: 0.55, wind: 1 },
   exceptional: { cloud: 0.92, rain: 1, wind: 1, lightning: true },
 };
-/** The moon's phase at time t (ms): where it is in its cycle (0 new, 0.25 first quarter,
- *  0.5 full, 0.75 last quarter), how much of the disc is lit (0–1), and whether it is waxing
- *  (growing; the lit side is the right in the northern hemisphere, the left in the southern).
- *  Mean elements only — synodic months from the new moon of 2000-01-06 18:14 UTC — which is
- *  within a few hours of the real phase, plenty for a drawing, and finer than HA's
- *  sensor.moon_phase, whose eight names would quantise the terminator. Pure. */
+const _deg = Math.PI / 180;
+const _norm360 = (x) => ((x % 360) + 360) % 360;
+const _clamp01 = (x) => Math.min(1, Math.max(0, x));
+/** The moon's mean elements at time t (ms), with the largest periodic terms (a truncated
+ *  Meeus): ecliptic longitude / latitude, distance, right ascension / declination, and where
+ *  it stands from the sun. That elongation is the phase — 0 new, 0.25 first quarter, 0.5 full,
+ *  0.75 last quarter — so the lit fraction and the moon's place in the sky come from the same
+ *  geometry, and agree with each other. A few tenths of a degree out, which is minutes of
+ *  moonrise and far finer than HA's eight-name sensor.moon_phase. Pure. */
+function moonElements(t) {
+  const d = (t - Date.UTC(2000, 0, 1, 12)) / 864e5, T = d / 36525;   // days / centuries from J2000
+  const meanLon = _norm360(218.3164477 + 481267.88123421 * T);
+  const elongMean = _norm360(297.8501921 + 445267.1114034 * T);       // mean elongation from the sun
+  const sunAnom = _norm360(357.5291092 + 35900.0502909 * T);
+  const moonAnom = _norm360(134.9633964 + 477198.8675055 * T);
+  const argLat = _norm360(93.272095 + 483202.0175233 * T);
+  const sin = (x) => Math.sin(x * _deg), cos = (x) => Math.cos(x * _deg);
+  const eclLon = _norm360(meanLon + 6.289 * sin(moonAnom) + 1.274 * sin(2 * elongMean - moonAnom)
+    + 0.658 * sin(2 * elongMean) + 0.214 * sin(2 * moonAnom) - 0.186 * sin(sunAnom)
+    - 0.114 * sin(2 * argLat));
+  const eclLat = 5.128 * sin(argLat) + 0.281 * sin(moonAnom + argLat)
+    + 0.278 * sin(moonAnom - argLat) + 0.173 * sin(2 * elongMean - argLat);
+  const distance = 385001 - 20905 * cos(moonAnom) - 3699 * cos(2 * elongMean - moonAnom)
+    - 2956 * cos(2 * elongMean) - 570 * cos(2 * moonAnom);            // km
+  const sunMeanLon = _norm360(280.46646 + 36000.76983 * T);
+  const sunLon = _norm360(sunMeanLon + (1.914602 - 0.004817 * T) * sin(sunAnom)
+    + 0.019993 * sin(2 * sunAnom) + 0.000289 * sin(3 * sunAnom));
+  const elongation = _norm360(eclLon - sunLon);                        // east of the sun, degrees
+  const separation = Math.acos(Math.min(1, Math.max(-1, cos(eclLat) * cos(elongation)))) / _deg;
+  const eps = (23.4392911 - 0.0000004 * d) * _deg, lam = eclLon * _deg, beta = eclLat * _deg;
+  const ra = Math.atan2(Math.sin(lam) * Math.cos(eps) - Math.tan(beta) * Math.sin(eps), Math.cos(lam));
+  const dec = Math.asin(Math.sin(beta) * Math.cos(eps) + Math.cos(beta) * Math.sin(eps) * Math.sin(lam));
+  const gmst = _norm360(280.46061837 + 360.98564736629 * d + 0.000387933 * T * T);
+  return { phase: elongation / 360, illum: (1 - Math.cos(separation * _deg)) / 2,
+    waxing: elongation < 180, elongation, separation, eclLon, eclLat, distance, ra, dec, gmst };
+}
+/** The moon's phase at time t (ms): where it is in its cycle, how much of the disc is lit
+ *  (0–1), and whether it is waxing (growing; the lit side is the right in the northern
+ *  hemisphere, the left in the southern, before the sun's actual direction tilts it). Pure. */
 function moonPhase(t) {
-  const synodic = 29.530588853 * 864e5;   // a lunar month, in ms
-  const phase = (((t - Date.UTC(2000, 0, 6, 18, 14)) % synodic) + synodic) % synodic / synodic;
-  return { phase, illum: (1 - Math.cos(phase * 2 * Math.PI)) / 2, waxing: phase < 0.5 };
+  const { phase, illum, waxing } = moonElements(t);
+  return { phase, illum, waxing };
+}
+/** Where the moon actually is over a home at time t (ms): apparent elevation and azimuth
+ *  (degrees, azimuth from north), topocentric — the observer is a whole Earth radius from
+ *  the centre the elements are reckoned from, which moves the moon by up to a degree, and
+ *  that is the difference between moonrise and several minutes after it — with refraction
+ *  lifting it near the horizon, as the eye sees it. Null without a usable latitude /
+ *  longitude. Pure. */
+function moonPosition(t, latitude, longitude) {
+  const lat = num(latitude), lon = num(longitude);
+  if (!isLat(lat) || !isLon(lon)) return null;
+  const m = moonElements(t), phi = lat * _deg, lst = (m.gmst + lon) * _deg, R = 6378.14;
+  // the moon as seen from the surface, not the centre: subtract where the observer stands
+  const x = m.distance * Math.cos(m.dec) * Math.cos(m.ra) - R * Math.cos(phi) * Math.cos(lst);
+  const y = m.distance * Math.cos(m.dec) * Math.sin(m.ra) - R * Math.cos(phi) * Math.sin(lst);
+  const z = m.distance * Math.sin(m.dec) - R * Math.sin(phi);
+  const ra = Math.atan2(y, x), dec = Math.atan2(z, Math.hypot(x, y)), ha = lst - ra;
+  const alt = Math.asin(Math.sin(dec) * Math.sin(phi)
+    + Math.cos(dec) * Math.cos(phi) * Math.cos(ha)) / _deg;
+  const azimuth = _norm360(Math.atan2(Math.sin(ha),
+    Math.cos(ha) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) / _deg + 180);
+  // Bennett's refraction: about half a degree at the horizon, nothing worth having high up
+  const refraction = alt > -1 ? Math.min(0.8, 1 / Math.tan((alt + 7.31 / (alt + 4.4)) * _deg) / 60) : 0;
+  return { phase: m.phase, illum: m.illum, waxing: m.waxing, elongation: m.elongation,
+    separation: m.separation, distance: m.distance, elevation: alt + refraction, azimuth };
+}
+/** An azimuth / elevation → a place in the tile's sky, 0–1 each way. The tile faces the
+ *  equator — south in the northern hemisphere, north in the southern — so east is left and
+ *  west right in the north, the other way round in the south, and the sun and moon keep
+ *  their true order and spacing across it. `skyX` / `skyY` are unclamped (a body below the
+ *  horizon still has a direction, which is what tilts the moon's lit side); `x` / `y` are
+ *  where a disc is drawn. Pure. */
+function skyPoint(azimuth, elevation, south = false) {
+  const delta = ((azimuth - (south ? 0 : 180) + 540) % 360) - 180;
+  const skyX = 0.5 + delta / 270 * 0.84, skyY = 0.85 - (elevation + 5) / 65 * 0.7;
+  return { skyX, skyY, x: Math.min(0.92, Math.max(0.08, skyX)), y: Math.min(0.88, Math.max(0.12, skyY)) };
+}
+/** Which way the moon's bright limb points on the canvas (radians, 0 = right, clockwise as
+ *  canvas angles go): toward the sun, worked out in three dimensions from both bodies'
+ *  azimuths and elevations, so a crescent low in the west leans down toward the set sun and
+ *  one in the morning sky leans the other way, instead of always standing upright. Null when
+ *  the geometry gives no direction (new / full, or the moon overhead). Pure. */
+function brightLimbAngle(moonAz, moonEl, sunAz, sunEl) {
+  const vec = (az, el) => [Math.cos(el * _deg) * Math.sin(az * _deg),
+    Math.cos(el * _deg) * Math.cos(az * _deg), Math.sin(el * _deg)];   // east, north, up
+  const m = vec(moonAz, moonEl), s = vec(sunAz, sunEl);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const toward = s.map((v, i) => v - dot(s, m) * m[i]);                // the sun's way, across the disc
+  const up = [0, 0, 1].map((v, i) => v - m[2] * m[i]);                 // zenith, across the disc
+  const norm = (a) => Math.hypot(...a), tn = norm(toward), un = norm(up);
+  if (tn < 1e-6 || un < 1e-6) return null;
+  const u = up.map((v) => v / un);
+  const r = [m[1] * u[2] - m[2] * u[1], m[2] * u[0] - m[0] * u[2], m[0] * u[1] - m[1] * u[0]];
+  return Math.atan2(-dot(toward, u) / tn, dot(toward, r) / tn);
 }
 /** A condition (and the sun) → what to draw. `sun` is sun.sun's state object or null; `minutes`
  *  is the time of day, for the sun's place when HA gives no elevation / azimuth; `now` (ms) and
- *  the home's `latitude` set the moon's phase and which side of it is lit. Pure. */
-function weatherScene(condition, sun, minutes, now = Date.now(), latitude) {
+ *  the home's latitude / longitude put the moon where it really is — rising, crossing and
+ *  setting on its own schedule, beside the sun when both are up — and light the side of it
+ *  that faces the sun. Without a longitude the moon keeps the old decorative place (the
+ *  sun's, at night). Pure. */
+function weatherScene(condition, sun, minutes, now = Date.now(), latitude, longitude) {
   const base = WX_SCENES[condition] || { cloud: 0.5 };
   const a = sun?.attributes || {};
   const elevation = Number.isFinite(Number(a.elevation)) && a.elevation !== undefined ? Number(a.elevation) : null;
@@ -5020,16 +5109,44 @@ function weatherScene(condition, sun, minutes, now = Date.now(), latitude) {
   const day = elevation !== null ? elevation > -1
     : sun?.state ? sun.state === 'above_horizon' : condition !== 'clear-night';
   // how much daylight, 0 (night) to 1 (day), through twilight
-  const daylight = elevation !== null ? Math.min(1, Math.max(0, (elevation + 6) / 16)) : day ? 1 : 0;
-  // the sun (or moon) across the sky, 0–1 each way: azimuth east→south→west, elevation up
-  let sunX = 0.72, sunY = day ? 0.28 : 0.24;
-  if (azimuth !== null) sunX = Math.min(0.92, Math.max(0.08, (azimuth - 45) / 270));
-  else if (Number.isFinite(minutes)) sunX = Math.min(0.92, Math.max(0.08, (minutes - 360) / 840));
-  if (elevation !== null) sunY = Math.min(0.88, Math.max(0.12, 0.85 - (elevation + 5) / 65 * 0.7));
-  else if (Number.isFinite(minutes) && day) sunY = 0.85 - Math.sin(Math.min(1, Math.max(0, (minutes - 360) / 840)) * Math.PI) * 0.62;
+  const daylight = elevation !== null ? _clamp01((elevation + 6) / 16) : day ? 1 : 0;
+  const lat = num(latitude), south = lat !== null && lat < 0;
+  // the sun across the sky, 0–1 each way: azimuth east→south→west, elevation up
+  let sunX = 0.72, sunY = day ? 0.28 : 0.24, skyX = sunX, skyY = sunY;
+  if (azimuth !== null && elevation !== null) ({ x: sunX, y: sunY, skyX, skyY } = skyPoint(azimuth, elevation, south));
+  else if (azimuth !== null) { ({ x: sunX, skyX } = skyPoint(azimuth, 20, south)); skyY = sunY; }
+  else if (Number.isFinite(minutes)) {
+    sunX = Math.min(0.92, Math.max(0.08, (minutes - 360) / 840)); skyX = sunX;
+    if (day) sunY = 0.85 - Math.sin(_clamp01((minutes - 360) / 840) * Math.PI) * 0.62;
+    skyY = sunY;
+  }
+  const sunAlpha = elevation !== null ? _clamp01((elevation + 1) / 1.5) : day ? 1 : 0;
+  // the moon on its own schedule: up only between its rise and set (fading through the
+  // horizon either way), pale against a bright sky and near the sun, plain at night
+  const mp = moonPosition(now, latitude, longitude);
+  let moon;
+  if (mp) {
+    const p = skyPoint(mp.azimuth, mp.elevation, south);
+    const horizon = _clamp01((mp.elevation + 0.3) / 1.2);
+    let separation = mp.separation;
+    if (azimuth !== null && elevation !== null) {
+      const cosSep = Math.sin(elevation * _deg) * Math.sin(mp.elevation * _deg)
+        + Math.cos(elevation * _deg) * Math.cos(mp.elevation * _deg) * Math.cos((azimuth - mp.azimuth) * _deg);
+      separation = Math.acos(Math.min(1, Math.max(-1, cosSep))) / _deg;
+    }
+    const againstSky = (1 - daylight) + daylight * (0.12 + 0.5 * mp.illum) * _clamp01(separation / 75);
+    const alpha = horizon * againstSky;
+    moon = { phase: mp.phase, illum: mp.illum, waxing: mp.waxing, south, ...p,
+      elevation: mp.elevation, azimuth: mp.azimuth, alpha, up: alpha > 0,
+      angle: azimuth !== null && elevation !== null
+        ? brightLimbAngle(mp.azimuth, mp.elevation, azimuth, elevation) : null };
+  } else {
+    moon = { ...moonPhase(now), south, x: sunX, y: sunY, skyX, skyY,
+      elevation: null, azimuth: null, alpha: day ? 0 : 1, up: !day, angle: null };
+  }
   return { condition: WX_SCENES[condition] ? condition : 'cloudy', cloud: 0, rain: 0, snow: 0, hail: 0,
-    fog: 0, wind: 0, lightning: false, ...base, day, daylight, elevation, sunX, sunY,
-    moon: { ...moonPhase(now), south: Number(latitude) < 0 },
+    fog: 0, wind: 0, lightning: false, ...base, day, daylight, elevation, azimuth, sunX, sunY,
+    sun: { x: sunX, y: sunY, skyX, skyY, elevation, azimuth, alpha: sunAlpha }, moon,
     stars: daylight < 0.35 && base.cloud < 0.6 };
 }
 const _wxSeed = (() => {   // the same scatter every draw (and on every tile), from a fixed seed
@@ -5060,32 +5177,46 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
       ctx.beginPath(); ctx.arc(x * w, y * h * 0.75, Math.max(0.6, r * u * 0.006), 0, 6.29); ctx.fill();
     }
   }
-  // the sun, or the moon: a glow and a disc, behind the clouds
-  const sx = scene.sunX * w, sy = scene.sunY * h, sr = u * 0.085;
-  const moon = scene.moon || moonPhase(Date.now());
-  const glow = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 4.2);
-  const glowCol = scene.day ? '255,214,120' : '190,205,235';
-  glow.addColorStop(0, `rgba(${glowCol},${scene.day ? 0.55 : 0.08 + 0.2 * moon.illum})`);
-  glow.addColorStop(1, `rgba(${glowCol},0)`);
-  ctx.fillStyle = glow; ctx.fillRect(sx - sr * 4.2, sy - sr * 4.2, sr * 8.4, sr * 8.4);
-  if (scene.day) {
-    ctx.fillStyle = '#FFF3C4';
-    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
-  } else {
-    // the moon at its real phase: the dark disc just shows (earthshine), then the lit part —
-    // the outer semicircle on the lit side closed by the terminator, a half-ellipse whose
-    // width is the phase's cosine (a straight line at the quarters, the far limb at new/full),
-    // bulging into the lit side for a crescent and into the dark for a gibbous moon. Waxing
-    // lights the right in the northern hemisphere, the left in the southern; waning the other.
-    ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.55);
-    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill();
+  // the sun and the moon, each where it is and only while it is up — both together when
+  // both are, the moon in front — a glow and a disc apiece, behind the clouds
+  const sr = u * 0.085;
+  const bodyGlow = (x, y, col, alpha) => {
+    if (!(alpha > 0)) return;
+    const glow = ctx.createRadialGradient(x, y, sr * 0.4, x, y, sr * 4.2);
+    glow.addColorStop(0, `rgba(${col},${alpha})`); glow.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = glow; ctx.fillRect(x - sr * 4.2, y - sr * 4.2, sr * 8.4, sr * 8.4);
+  };
+  const sunBody = scene.sun || { x: scene.sunX, y: scene.sunY, alpha: scene.day ? 1 : 0 };
+  if (sunBody.alpha > 0) {
+    const sx = sunBody.x * w, sy = sunBody.y * h;
+    bodyGlow(sx, sy, '255,214,120', 0.55 * sunBody.alpha);
+    ctx.save(); ctx.globalAlpha = sunBody.alpha; ctx.fillStyle = '#FFF3C4';
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill(); ctx.restore();
+  }
+  const moon = scene.moon || { ...moonPhase(Date.now()), x: scene.sunX, y: scene.sunY, alpha: scene.day ? 0 : 1 };
+  const moonAlpha = Number.isFinite(moon.alpha) ? moon.alpha : scene.day ? 0 : 1;
+  if (moonAlpha > 0) {
+    const mx = (Number.isFinite(moon.x) ? moon.x : scene.sunX) * w;
+    const my = (Number.isFinite(moon.y) ? moon.y : scene.sunY) * h;
+    bodyGlow(mx, my, '190,205,235', (0.08 + 0.2 * moon.illum) * moonAlpha);
+    // the moon at its real phase: the dark disc just shows (earthshine, lost against a
+    // bright sky), then the lit part — the outer semicircle on the lit side closed by the
+    // terminator, a half-ellipse whose width is the phase's cosine (a straight line at the
+    // quarters, the far limb at new/full), bulging into the lit side for a crescent and into
+    // the dark for a gibbous moon. The whole disc is turned so the bright limb faces the
+    // sun (scene.moon.angle); without that, waxing lights the right in the northern
+    // hemisphere and the left in the southern, waning the other way.
     const litRight = moon.waxing !== !!moon.south, crescent = moon.illum < 0.5;
     const termX = Math.max(sr * Math.abs(Math.cos(moon.phase * 2 * Math.PI)), sr * 0.001);
+    ctx.save(); ctx.globalAlpha = moonAlpha; ctx.translate(mx, my);
+    if (Number.isFinite(moon.angle)) ctx.rotate(moon.angle - (litRight ? 0 : Math.PI));
+    ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.55 * (1 - d * 0.75));
+    ctx.beginPath(); ctx.arc(0, 0, sr, 0, 6.29); ctx.fill();
     ctx.fillStyle = '#E8EDF5';
     ctx.beginPath();
-    ctx.arc(sx, sy, sr, -Math.PI / 2, Math.PI / 2, !litRight);   // top to bottom, round the lit limb
-    ctx.ellipse(sx, sy, termX, sr, 0, Math.PI / 2, 3 * Math.PI / 2, crescent === litRight);
-    ctx.fill();
+    ctx.arc(0, 0, sr, -Math.PI / 2, Math.PI / 2, !litRight);   // top to bottom, round the lit limb
+    ctx.ellipse(0, 0, termX, sr, 0, Math.PI / 2, 3 * Math.PI / 2, crescent === litRight);
+    ctx.fill(); ctx.restore();
   }
   // clouds: soft overlapping ellipses drifting with the wind (faster when windy)
   const nCloud = Math.round(scene.cloud * 8), drift = (0.004 + scene.wind * 0.02) * (t / 1000);
@@ -5156,8 +5287,9 @@ R.weather_animation = {
     const cv = tile.shadowRoot.querySelector('.wxa-cv');
     if (!cv) return;
     const zp = zParts(new Date(), h);
+    const home = homeSpot(h);
     const scene = weatherScene(h.states[s.entity]?.state, h.states['sun.sun'], zp.H * 60 + zp.M,
-      Date.now(), h.config?.latitude);
+      Date.now(), home?.lat ?? h.config?.latitude, home?.lon ?? h.config?.longitude);
     const still = s.animation === false || mediaOn('(prefers-reduced-motion: reduce)');
     let st = tile._wxa;
     if (!st || st.cv !== cv) {

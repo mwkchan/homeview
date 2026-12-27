@@ -34,10 +34,12 @@
   one line, and `big: false` takes that line.
 
 - **A weather animation tile, and a weather aura:** `{ type: weather_animation }` is just the
-  sky — no words or numbers: the sun or moon where they are (from `sun.sun`; the moon at
-  its real phase, computed from the lunar month, lit on the side your hemisphere sees),
-  stars, drifting clouds, rain, snow, hail, fog and lightning for the condition, dimmed on
-  the night face, still with reduced motion or `animation: false`. Its weather entity is
+  sky — no words or numbers: the sun and moon where they really are (the sun from `sun.sun`;
+  the moon computed for your home's latitude and longitude, so it rises, crosses and sets on
+  its own schedule, stands beside the sun when both are up, and shows its real phase with the
+  bright limb turned toward the sun), stars, drifting clouds, rain, snow, hail, fog and
+  lightning for the condition, dimmed on the night face, still with reduced motion or
+  `animation: false`. Its weather entity is
   found like the forecast tile's (`entity:` names another); 2x2 unless `size:` says
   otherwise, and a tap opens the weather. And `background: { weather_aura: true }` puts
   that same sky, blurred under a veil, behind a whole page instead of a photo (`entity:`,
