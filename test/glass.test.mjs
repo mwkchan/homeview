@@ -133,9 +133,10 @@ test('style: glass is the default; classic, screens, live_blur, night and edit m
   assert.equal(hv.lookOf(h, { glass: { live_blur: false } }).blur, false);
   assert.equal(hv.lookOf(h, { glass: { live_blur: 'auto' } }).blur, true, 'auto: on, wall tablets included');
   const n = hv.lookOf(h, {}, true);
-  assert.ok(!n.blur && !n.aura, 'night: no live blur, no photo aura');
+  assert.ok(!n.blur && !n.aura && n.weatherAura, 'night: no live blur, no photo aura, but the weather sky stays');
   assert.equal(hv.lookOf(h, {}, false, true).blur, false, 'edit mode: no live blur');
   assert.equal(hv.lookOf(h, { glass: { photo_aura: false } }).aura, false);
+  assert.equal(hv.lookOf(h, { glass: { photo_aura: false } }).weatherAura, false, 'photo_aura: false turns the weather sky off too');
   assert.equal(hv.lookOf(h, { glass: { wallpaper: 'plain' } }).plain, true);
 });
 

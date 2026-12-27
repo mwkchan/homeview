@@ -305,4 +305,33 @@ test('weather aura blur: the live animation in the layer, overscanned and veiled
   // the gating is the aura's, blur or not: classic has no layer
   const classic = pageWith({ weather_aura: true, blur: 12 }, { style: 'classic' });
   assert.equal(walk(classic._root).filter((c) => c.className === 'pgaura').length, 0, 'classic: no layer');
+
+  // but the night face keeps the weather sky (dimmed), live or sampled — that is when the
+  // moon crosses it — while a photo aura still goes off there
+  const nightH = makeHass({ extra: { 'input_boolean.night_mode': { state: 'on' } } });
+  const nightPage = (bg) => {
+    const page = new hv.HomeViewPage();
+    page.setConfig({ page: 'custom', custom: 0, path: 'heating', order: ['heating'],
+      options: { night: 'input_boolean.night_mode',
+        custom_pages: [{ path: 'heating', title: 'Heating', background: bg, sections: [] }] } });
+    page.hass = nightH;
+    return page;
+  };
+  for (const bg of [{ weather_aura: true, blur: 12 }, { weather_aura: true }]) {
+    const page = nightPage(bg);
+    assert.equal(walk(page._root).filter((c) => c.className === 'pgaura').length, 1,
+      `night: the weather aura stays (${JSON.stringify(bg)})`);
+    const tile = page._tiles.find((t) => t.spec.kind === 'weather_animation');
+    assert.equal(tile.spec.night, true, 'and it is dimmed for the night face');
+  }
+  const photo = nightPage({ photo_aura: true, slideshow: 'samples' });
+  assert.equal(walk(photo._root).filter((c) => c.className === 'pgaura').length, 0,
+    'night: the photo aura still goes off');
+  const off = nightPage({ weather_aura: true, blur: 12 });
+  off.setConfig({ page: 'custom', custom: 0, path: 'heating', order: ['heating'],
+    options: { night: 'input_boolean.night_mode', glass: { photo_aura: false },
+      custom_pages: [{ path: 'heating', title: 'Heating', background: { weather_aura: true, blur: 12 }, sections: [] }] } });
+  off.hass = nightH;
+  assert.equal(walk(off._root).filter((c) => c.className === 'pgaura').length, 0,
+    'glass.photo_aura: false still turns it off');
 });

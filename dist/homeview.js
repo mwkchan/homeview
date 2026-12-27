@@ -751,7 +751,11 @@ function lookOf(hass, cfg, night = false, editing = false) {
   if (!mine && g.screens !== undefined && !onScreens(hass, g.screens)) return null;
   const solid = screenReduced() || mediaOn('(prefers-reduced-transparency: reduce)') || !canBlur();
   const hc = mediaOn('(prefers-contrast: more)') || mediaOn('(forced-colors: active)');
-  return { solid, hc, blur: g.live_blur !== false && !solid && !hc && !night && !editing, plain: g.wallpaper === 'plain', aura: g.photo_aura !== false && !night };
+  // aura is the photo aura (off on the night face, as a photo would glare in a dark room);
+  // weatherAura is the weather sky behind a page, which stays on at night, dimmed — that is
+  // when the moon is crossing it. glass.photo_aura: false turns both off.
+  return { solid, hc, blur: g.live_blur !== false && !solid && !hc && !night && !editing, plain: g.wallpaper === 'plain',
+    aura: g.photo_aura !== false && !night, weatherAura: g.photo_aura !== false };
 }
 /** A change of the system's transparency / contrast settings, or this screen's switch (in another tab
  *  too): every HomeView page builds again ('homeview-look'). Set up once. */
@@ -4914,8 +4918,9 @@ function slideshowFolder(h, cfg, bg, guest, onUpdate) {
  *  aura behind the whole page — the slideshow's current photo, blurred, under a veil. The source
  *  is the Widgets slideshow unless the page names its own (slideshow: / slideshow_interval:), or a
  *  fixed image: instead. `background: true` is the short form. Null = no background (not asked
- *  for, photo_aura: false, or no photo source). Whether it may show at all (glass, not night, not
- *  reduced transparency) is the caller's check, as for the board. */
+ *  for, photo_aura: false, or no photo source). Whether it may show at all (glass, reduced
+ *  transparency, and the night face for a photo but not for the weather sky) is the caller's
+ *  check, as for the board. */
 const BACKGROUND_KEYS = ['photo_aura', 'slideshow', 'slideshow_interval', 'image', 'veil', 'weather_aura', 'entity', 'animation', 'blur'];
 /** background blur: (weather_aura: only): the animation itself behind the page, blurred this
  *  many pixels — 0 is the sharp sky. Absent (or written wrong, backgroundNotes says so) the
@@ -7963,12 +7968,14 @@ class HomeViewPage extends HTMLElement {
     if (this._phone) this._phonePage(h, cfg, page);
 
     this._tiles = [];
-    // the photo-aura background (background:): glass only, off at night, in classic, with
-    // glass.photo_aura: false and with reduced transparency / increased contrast (lookOf) — the
-    // wallpaper shows instead. A hidden slideshow tile drives it, so it ticks, pauses off screen
-    // and shares its folder's state (the same photo) with a visible slideshow tile.
-    const bgSpec = look?.aura && !look.solid && !look.hc && !page.board && !fullCard
-      ? pageBackground(h, cfg, bgCfg, guest, this.rebuilder) : null;
+    // the page background (background:): glass only, in classic / with glass.photo_aura: false /
+    // reduced transparency / increased contrast (lookOf) the wallpaper shows instead. A photo
+    // aura also goes off on the night face; the weather aura stays on there, dimmed like a
+    // weather tile (its spec carries night: through _tile), so the moon crosses it all night.
+    // A hidden tile drives either, so it ticks and pauses off screen.
+    const weatherBg = isObj(bgCfg) && !!bgCfg.weather_aura;
+    const bgSpec = look && (look.aura || (weatherBg && look.weatherAura)) && !look.solid && !look.hc
+      && !page.board && !fullCard ? pageBackground(h, cfg, bgCfg, guest, this.rebuilder) : null;
     const whens = [];   // show_when: [{ el, c, grid? }] — shown / hidden live (_applyWhens), kept with the page
     const frag = document.createDocumentFragment();
     if (bgSpec) {

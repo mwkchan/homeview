@@ -44,7 +44,8 @@
   otherwise, and a tap opens the weather. And `background: { weather_aura: true }` puts
   that same sky, blurred under a veil, behind a whole page instead of a photo (`entity:`,
   `animation:` and `veil:` as you'd
-  expect; guests get it too). Glass style only, off at night and in classic, like the photo aura.
+  expect; guests get it too). Glass style only and off in classic, like the photo aura — but
+  unlike a photo it stays on the night face, dimmed, so the moon crosses it all night.
   With `blur: 12` (pixels, 0–60; `0` is sharp) it is the animation itself behind the page,
   blurred that much under the veil, instead of the sampled wash — rendered under the screen's
   size so a wall tablet keeps up, paused off screen, still with reduced motion.
