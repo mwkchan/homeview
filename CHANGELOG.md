@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Sunrise and sunset in the weather sky:** the weather animation's colours now follow the
+  sun's elevation through a full ramp — golden hour, orange and red at the horizon under a
+  purple zenith, magenta civil twilight, then the blue hour into night (sunrise runs it
+  backwards). The low sun reddens with the sky and the clouds catch the colour, purple-grey
+  on top with orange-lit undersides; cloud and rain grey it out but the horizon keeps some
+  of its fire.
+
 - **A chip can colour by state:** `ok:` / `alert:` on a control chip name the states that turn
   it green / filled red (as `alert:` on a pill), for an entity that is never "on" — a tariff
   sensor, green off-peak and red at peak: `{ entity: sensor.off_peak, ok: [Off-Peak],

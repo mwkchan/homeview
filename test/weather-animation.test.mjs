@@ -63,6 +63,40 @@ test('weather scene: day, night, twilight and the sun\'s place', () => {
   assert.equal(hv.weatherScene('rainy', { state: 'below_horizon', attributes: {} }, 60).day, false);
 });
 
+test('sky palette: the sunset ramp, by sun elevation', () => {
+  const noon = hv.skyPalette(40, 1);
+  assert.ok(noon.top[2] > noon.top[0] && noon.warm === 0, 'a plain blue day, no fire in it');
+  const sunset = hv.skyPalette(-0.5, 0.34);
+  assert.ok(sunset.horizon[0] > 230 && sunset.horizon[1] < 160 && sunset.horizon[2] < 100,
+    'red-orange at the horizon as the sun sets');
+  assert.ok(sunset.top[2] > sunset.top[0] && sunset.top[0] > 40, 'purple at the zenith');
+  assert.ok(sunset.warm > 0.9, 'full sunset fire at the horizon');
+  const golden = hv.skyPalette(4, 0.63);
+  assert.ok(golden.low[0] > 230 && golden.low[1] > 130, 'golden hour before it');
+  const twilight = hv.skyPalette(-3, 0.19);
+  assert.ok(twilight.mid[0] > twilight.mid[1] * 1.5 && twilight.mid[2] > twilight.mid[1] * 1.5
+    && twilight.horizon[0] > 200,
+    'magenta civil twilight after it');
+  const blueHour = hv.skyPalette(-6, 0);
+  assert.ok(blueHour.top[2] > blueHour.top[0] && blueHour.horizon[0] > blueHour.horizon[2],
+    'the blue hour keeps a last band of colour');
+  const night = hv.skyPalette(-25, 0);
+  assert.deepEqual(night.top, [7, 12, 38], 'deep night is the old night sky');
+  assert.equal(night.warm, 0);
+  // the ramp is continuous: neighbouring elevations never jump
+  for (let e = 14; e > -14; e -= 0.5) {
+    const a = hv.skyPalette(e, 0), b = hv.skyPalette(e - 0.5, 0);
+    for (const stop of ['top', 'mid', 'low', 'horizon']) {
+      for (let j = 0; j < 3; j++) assert.ok(Math.abs(a[stop][j] - b[stop][j]) < 30,
+        `${stop} jumps at elevation ${e}`);
+    }
+  }
+  // no elevation: the daylight blend, no fire
+  const fallback = hv.skyPalette(null, 1);
+  assert.deepEqual(fallback.top, [44, 116, 196]);
+  assert.equal(fallback.warm, 0);
+});
+
 test('moon phase: from its elongation from the sun, lit side by hemisphere', () => {
   // against the almanac: new 2025-01-29, full 2025-02-12, and Christmas Eve 2026 just past full
   const newMoon = hv.moonPhase(Date.UTC(2025, 0, 29, 12, 36));

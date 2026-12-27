@@ -5161,17 +5161,51 @@ const _wxSeed = (() => {   // the same scatter every draw (and on every tile), f
 })();
 const _mix = (c1, c2, k) => c1.map((v, i) => Math.round(v + (c2[i] - v) * k));
 const _rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+/** The sky's colours by the sun's elevation: a plain blue day, gold as it
+ *  drops, then the full sunset — orange and red at the horizon under a
+ *  purple zenith — through magenta civil twilight and the blue hour into
+ *  night. Sunrise runs the same ramp backwards. Keyframes are
+ *  [elevation, top, mid, low, horizon]; between them the colours blend.
+ *  Without an elevation the old daylight blend stands in. Pure. */
+const SKY_RAMP = [
+  [14, [44, 116, 196], [106, 168, 226], [188, 222, 246], [220, 240, 252]],
+  [8, [58, 110, 190], [140, 170, 220], [248, 205, 150], [255, 226, 170]],
+  [4, [70, 92, 168], [196, 132, 150], [250, 164, 96], [255, 196, 120]],
+  [1, [74, 62, 140], [214, 96, 110], [250, 122, 62], [255, 166, 84]],
+  [-0.5, [52, 42, 110], [166, 62, 110], [238, 84, 58], [252, 130, 66]],
+  [-3, [34, 34, 92], [104, 52, 110], [196, 72, 84], [232, 104, 80]],
+  [-6, [18, 24, 68], [52, 44, 96], [104, 58, 96], [150, 72, 92]],
+  [-10, [10, 16, 48], [24, 30, 70], [44, 42, 78], [70, 52, 84]],
+  [-14, [7, 12, 38], [16, 24, 58], [28, 34, 66], [36, 42, 74]],
+];
+function skyPalette(elevation, daylight) {
+  if (elevation === null || elevation === undefined || !Number.isFinite(elevation)) {
+    const d = daylight ?? 0;
+    return { top: _mix([7, 12, 38], [44, 116, 196], d), mid: _mix([16, 24, 58], [106, 168, 226], d),
+      low: _mix([28, 34, 66], [188, 222, 246], d), horizon: _mix([36, 42, 74], [220, 240, 252], d), warm: 0 };
+  }
+  const e = Math.min(SKY_RAMP[0][0], Math.max(SKY_RAMP[SKY_RAMP.length - 1][0], elevation));
+  let i = 0;
+  while (i < SKY_RAMP.length - 2 && e < SKY_RAMP[i + 1][0]) i++;
+  const [e1, ...c1] = SKY_RAMP[i], [e2, ...c2] = SKY_RAMP[i + 1];
+  const k = e1 === e2 ? 0 : (e1 - e) / (e1 - e2);
+  const [top, mid, low, horizon] = c1.map((c, j) => _mix(c, c2[j], k));
+  // how much sunset fire is in the sky, for the sun's own colour and the
+  // clouds' lit undersides: nothing by day or deep night, full at the horizon
+  const warm = _clamp01(1 - Math.abs(elevation) / 7);
+  return { top, mid, low, horizon, warm };
+}
 /** Draw the sky into a 2d context of w × h at time t (ms). `dim` (the night face) quiets it. */
 function drawWeather(ctx, w, h, scene, t, dim = false) {
   if (!ctx || !w || !h) return;
   const d = scene.daylight, grey = Math.min(1, scene.cloud * 0.75 + scene.rain * 0.18 + scene.fog * 0.3);
-  const warm = scene.elevation !== null && scene.elevation > -6 && scene.elevation < 8 ? 1 - Math.abs(scene.elevation - 1) / 7 : 0;
-  let top = _mix([7, 12, 38], [44, 116, 196], d), mid = _mix([16, 24, 58], [106, 168, 226], d),
-    low = _mix([28, 34, 66], [188, 222, 246], d);
-  top = _mix(top, [86, 98, 112], grey * 0.55); mid = _mix(mid, [128, 140, 152], grey * 0.6); low = _mix(low, [172, 182, 190], grey * 0.6);
-  if (warm > 0) { mid = _mix(mid, [238, 150, 92], warm * 0.45); low = _mix(low, [252, 196, 130], warm * 0.55); }
+  const pal = skyPalette(scene.elevation, d), warm = pal.warm;
+  // cloud and rain grey the sky out, but the horizon keeps some of its fire
+  let top = _mix(pal.top, [86, 98, 112], grey * 0.55), mid = _mix(pal.mid, [128, 140, 152], grey * 0.5),
+    low = _mix(pal.low, [172, 182, 190], grey * 0.42), horizon = _mix(pal.horizon, [188, 192, 196], grey * 0.35);
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, _rgba(top)); sky.addColorStop(0.55, _rgba(mid)); sky.addColorStop(1, _rgba(low));
+  sky.addColorStop(0, _rgba(top)); sky.addColorStop(0.45, _rgba(mid));
+  sky.addColorStop(0.78, _rgba(low)); sky.addColorStop(1, _rgba(horizon));
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
   const u = Math.min(w, h);   // the unit everything sizes from
   if (scene.stars) {
@@ -5194,8 +5228,11 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
   const sunBody = scene.sun || { x: scene.sunX, y: scene.sunY, alpha: scene.day ? 1 : 0 };
   if (sunBody.alpha > 0) {
     const sx = sunBody.x * w, sy = sunBody.y * h;
-    bodyGlow(sx, sy, '255,214,120', 0.55 * sunBody.alpha);
-    ctx.save(); ctx.globalAlpha = sunBody.alpha; ctx.fillStyle = '#FFF3C4';
+    // the low sun reddens with the sky around it
+    const glowCol = _mix([255, 214, 120], [255, 110, 52], warm).join(',');
+    bodyGlow(sx, sy, glowCol, (0.55 + warm * 0.3) * sunBody.alpha);
+    ctx.save(); ctx.globalAlpha = sunBody.alpha;
+    ctx.fillStyle = _rgba(_mix([255, 243, 196], [255, 150, 70], warm));
     ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.29); ctx.fill(); ctx.restore();
   }
   const moon = scene.moon || { ...moonPhase(Date.now()), x: scene.sunX, y: scene.sunY, alpha: scene.day ? 0 : 1 };
@@ -5225,8 +5262,12 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
   }
   // clouds: soft overlapping ellipses drifting with the wind (faster when windy)
   const nCloud = Math.round(scene.cloud * 8), drift = (0.004 + scene.wind * 0.02) * (t / 1000);
-  const cloudCol = _mix(_mix([38, 46, 72], [255, 255, 255], d), [105, 115, 128], grey * 0.5);
-  const cloudDark = _mix(cloudCol, [40, 48, 62], 0.35 + scene.rain * 0.15);
+  let cloudCol = _mix(_mix([38, 46, 72], [255, 255, 255], d), [105, 115, 128], grey * 0.5);
+  // at sunrise and sunset the clouds catch the colour: purple-grey tops,
+  // orange-lit undersides
+  cloudCol = _mix(cloudCol, [148, 104, 140], warm * 0.45 * (1 - grey * 0.5));
+  const cloudDark = _mix(_mix(cloudCol, [40, 48, 62], 0.35 + scene.rain * 0.15),
+    [255, 140, 92], warm * 0.5 * (1 - grey * 0.5));
   for (let i = 0; i < nCloud; i++) {
     const [x0, y0, s0, p] = _wxSeed[90 + i];
     const cw = w * (0.34 + s0 * 0.3), ch = u * (0.13 + p * 0.08);
