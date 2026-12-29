@@ -5139,7 +5139,7 @@ function weatherScene(condition, sun, minutes, now = Date.now(), latitude, longi
         + Math.cos(elevation * _deg) * Math.cos(mp.elevation * _deg) * Math.cos((azimuth - mp.azimuth) * _deg);
       separation = Math.acos(Math.min(1, Math.max(-1, cosSep))) / _deg;
     }
-    const againstSky = (1 - daylight) + daylight * (0.12 + 0.5 * mp.illum) * _clamp01(separation / 75);
+    const againstSky = (1 - daylight) + daylight * (0.04 + 0.22 * mp.illum) * _clamp01(separation / 75);
     const alpha = horizon * againstSky;
     moon = { phase: mp.phase, illum: mp.illum, waxing: mp.waxing, south, ...p,
       elevation: mp.elevation, azimuth: mp.azimuth, alpha, up: alpha > 0,
@@ -5240,7 +5240,11 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
   if (moonAlpha > 0) {
     const mx = (Number.isFinite(moon.x) ? moon.x : scene.sunX) * w;
     const my = (Number.isFinite(moon.y) ? moon.y : scene.sunY) * h;
-    bodyGlow(mx, my, '190,205,235', (0.08 + 0.2 * moon.illum) * moonAlpha);
+    // the moon takes its colour from the hour, like the sun: silvery high at
+    // night, amber low on the horizon at moonrise/set, washed toward the sky by day
+    const lowMoon = Number.isFinite(moon.elevation) ? _clamp01(1 - moon.elevation / 12) : 0;
+    const moonCol = _mix(_mix([232, 237, 245], _mix(top, mid, 0.5), d * 0.55), [255, 176, 102], lowMoon * 0.65);
+    bodyGlow(mx, my, moonCol.join(','), (0.08 + 0.2 * moon.illum) * moonAlpha);
     // the moon at its real phase: the dark disc just shows (earthshine, lost against a
     // bright sky), then the lit part — the outer semicircle on the lit side closed by the
     // terminator, a half-ellipse whose width is the phase's cosine (a straight line at the
@@ -5254,7 +5258,7 @@ function drawWeather(ctx, w, h, scene, t, dim = false) {
     if (Number.isFinite(moon.angle)) ctx.rotate(moon.angle - (litRight ? 0 : Math.PI));
     ctx.fillStyle = _rgba(_mix(top, mid, 0.4), 0.55 * (1 - d * 0.75));
     ctx.beginPath(); ctx.arc(0, 0, sr, 0, 6.29); ctx.fill();
-    ctx.fillStyle = '#E8EDF5';
+    ctx.fillStyle = _rgba(moonCol);
     ctx.beginPath();
     ctx.arc(0, 0, sr, -Math.PI / 2, Math.PI / 2, !litRight);   // top to bottom, round the lit limb
     ctx.ellipse(0, 0, termX, sr, 0, Math.PI / 2, 3 * Math.PI / 2, crescent === litRight);

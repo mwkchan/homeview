@@ -153,6 +153,8 @@ test('moon position: rise, set and place beside the sun follow the astronomy', (
   assert.ok(both.sun.alpha > 0 && both.moon.alpha > 0, 'sun and moon drawn together');
   assert.ok(both.moon.x > both.sun.x + 0.25 && both.moon.y < both.sun.y, 'the moon west of and above the sun');
   assert.ok(both.moon.alpha < 1, 'pale against the bright sky');
+  const noon = hv.weatherScene('sunny', sun(25, 180), 720, Date.UTC(2026, 11, 28, 8, 9), ...london);
+  assert.ok(noon.moon.alpha < 0.3, 'in full daylight only a faint disc, never a second sun');
   assert.ok(Math.cos(both.moon.angle) < -0.9, 'bright limb facing the sun, not standing upright');
   // and drawing that scene really puts two discs in the sky, the moon turned to the sun
   const calls = [], grad = { addColorStop: () => {} };
