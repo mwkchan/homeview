@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Native controls follow the page mode:** `color-scheme: light` / `dark` on the page, so scrollbars, form controls and other browser-drawn parts match HomeView's light or dark face instead of the browser's own setting.
+
 ## 1.0.3 — 2026-11-29
 
 - **One resource address everywhere, the one the Marketplace uses:** `/local/community/homeview/homeview.js?v=<version>`.

@@ -6590,8 +6590,8 @@ const PAGE_CSS = `
 :host { display:block; }
 * { box-sizing:border-box; }
 /* Home Assistant's theme variables in HomeView's mode (cards, the settings form) */
-.page { ${HA_VARS}; ${haTokens(false)}; }
-.page.hv-dark { ${haTokens(true)}; }
+.page { ${HA_VARS}; ${haTokens(false)}; color-scheme:light; }
+.page.hv-dark { ${haTokens(true)}; color-scheme:dark; }
 .page { overflow-x:hidden; min-height:calc(100vh - var(--header-height, 56px)); background:var(--hv-bg); color:var(--hv-fg); font-family:${FONT};
   padding:var(--hv-pad) var(--hv-pad) calc(var(--hv-pad) * 2); -webkit-font-smoothing:antialiased; }
 /* the night face: photos and camera stills dimmed */

@@ -240,6 +240,11 @@ test('the page sets them for its mode: dark class and accent scale on the root (
   assert.match(night._root.getAttribute('style'), /--ha-color-primary-50:hsl\(28 51% 52%\)/);
 });
 
+test('color-scheme follows the page mode (native controls and scrollbars)', () => {
+  assert.match(hv.PAGE_CSS, /\.page \{[^}]*color-scheme:light;/);
+  assert.match(hv.PAGE_CSS, /\.page\.hv-dark \{[^}]*color-scheme:dark;/);
+});
+
 test('cardHass: an embedded card gets HomeView\'s mode as themes.darkMode; the same copy per update', () => {
   const h = makeHass();   // HA light
   assert.equal(hv.cardHass(h, false), h);         // modes agree: HA's own object
